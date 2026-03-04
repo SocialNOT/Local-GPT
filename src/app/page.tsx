@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useZeroGPT } from '@/hooks/use-zerogpt';
@@ -7,7 +8,7 @@ import { MessageItem } from '@/components/chat/MessageItem';
 import { OrbitalDock } from '@/components/chat/OrbitalDock';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
-import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useRef, useEffect } from 'react';
 
 export default function Home() {
@@ -21,6 +22,8 @@ export default function Home() {
     isSidebarOpen,
     vramUsage,
     config,
+    availableModels,
+    selectedModel,
     sendMessage,
     createThread,
     setActiveThread,
@@ -29,6 +32,7 @@ export default function Home() {
     testProvider,
     toggleTool,
     setSidebarOpen,
+    setSelectedModel,
   } = useZeroGPT();
 
   const loomRef = useRef<HTMLDivElement>(null);
@@ -41,7 +45,6 @@ export default function Home() {
 
   return (
     <div className="flex h-screen bg-background overflow-hidden selection:bg-accent/30 selection:text-white">
-      {/* Sidebar - Historical Threads */}
       <Sidebar 
         threads={threads}
         activeId={activeThreadId}
@@ -51,7 +54,6 @@ export default function Home() {
       />
 
       <main className={`flex-1 flex flex-col transition-all duration-300 ${isSidebarOpen ? 'pl-64' : 'pl-0'}`}>
-        {/* Header Bar */}
         <header className="h-16 flex items-center justify-between px-6 border-b border-border/30 bg-background/50 backdrop-blur-md z-30">
           <div className="flex items-center gap-4">
             <Button 
@@ -80,7 +82,6 @@ export default function Home() {
           />
         </header>
 
-        {/* The Loom - Focus Zone */}
         <div className="flex-1 relative overflow-hidden">
           <ScrollArea className="h-full custom-scrollbar">
             <div className="max-w-4xl mx-auto px-6 pt-12 pb-48">
@@ -103,11 +104,9 @@ export default function Home() {
             </div>
           </ScrollArea>
 
-          {/* Bottom Fade Gradient */}
           <div className="absolute bottom-0 left-0 right-0 h-48 bg-gradient-to-t from-background via-background/80 to-transparent pointer-events-none z-10" />
         </div>
 
-        {/* Command Bar */}
         <CommandBar 
           onSend={sendMessage}
           currentProvider={currentProvider}
@@ -116,6 +115,9 @@ export default function Home() {
           onToggleTool={toggleTool}
           config={config}
           onConfigChange={updateConfig}
+          availableModels={availableModels}
+          selectedModel={selectedModel}
+          onModelChange={setSelectedModel}
         />
       </main>
     </div>

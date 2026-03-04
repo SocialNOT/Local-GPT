@@ -16,7 +16,7 @@ export interface Message {
   artifacts?: Artifact[];
   toolsUsed?: string[];
   isStreaming?: boolean;
-  summarizedContext?: string; // Stores context summary used for this response
+  summarizedContext?: string;
 }
 
 export interface Artifact {
@@ -41,6 +41,8 @@ export interface AppState {
   threads: Thread[];
   activeThreadId: string | null;
   isSidebarOpen: boolean;
-  vramUsage: number; // 0 to 100 percentage
+  vramUsage: number;
   config: ProviderConfig;
+  availableModels: string[];
+  selectedModel: string;
 }

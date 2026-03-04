@@ -1,15 +1,17 @@
+
 "use client";
 
 import { useState } from 'react';
 import { Provider, ProviderConfig } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { Send, Zap, Cog, Layers, Globe, FileCode, Settings2 } from 'lucide-react';
+import { Send, Zap, Cog, Layers, Globe, FileCode, Settings2, Box } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface Props {
   onSend: (msg: string) => void;
@@ -19,6 +21,9 @@ interface Props {
   onToggleTool: (tool: string) => void;
   config: ProviderConfig;
   onConfigChange: (config: Partial<ProviderConfig>) => void;
+  availableModels: string[];
+  selectedModel: string;
+  onModelChange: (model: string) => void;
 }
 
 export function CommandBar({ 
@@ -28,7 +33,10 @@ export function CommandBar({
   activeTools, 
   onToggleTool,
   config,
-  onConfigChange
+  onConfigChange,
+  availableModels,
+  selectedModel,
+  onModelChange
 }: Props) {
   const [input, setInput] = useState('');
 
@@ -40,99 +48,64 @@ export function CommandBar({
   };
 
   return (
-    <div className="fixed bottom-8 left-1/2 -translate-x-1/2 w-full max-w-3xl px-4 z-40">
+    <div className="fixed bottom-8 left-1/2 -translate-x-1/2 w-full max-w-4xl px-4 z-40">
       <div className="relative flex items-center bg-card/80 backdrop-blur-xl border border-border/50 rounded-2xl p-1.5 shadow-2xl overflow-hidden group">
         <div className="absolute inset-0 bg-primary/5 opacity-0 group-focus-within:opacity-100 transition-opacity pointer-events-none" />
 
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className="rounded-xl hover:bg-accent/10 hover:text-accent">
-              <Layers className="w-5 h-5" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-48 bg-card border-border/50 shadow-2xl" side="top" align="start">
-            <div className="flex flex-col gap-2 p-1">
-              <div className="flex items-center justify-between px-2 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Provider Bridge</span>
-                <Dialog>
-                  <DialogTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-4 w-4 text-muted-foreground hover:text-accent">
-                      <Settings2 className="w-3 h-3" />
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="bg-card border-border/50 sm:max-w-md">
-                    <DialogHeader>
-                      <DialogTitle className="text-sm font-bold uppercase tracking-[0.2em]">Node Configuration</DialogTitle>
-                    </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                      <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Ollama Base URL</Label>
-                        <Input 
-                          value={config.ollamaBaseUrl} 
-                          onChange={(e) => onConfigChange({ ollamaBaseUrl: e.target.value })}
-                          className="bg-muted/30 border-border/50 text-xs"
-                          placeholder="http://localhost:11434"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">LM Studio Base URL</Label>
-                        <Input 
-                          value={config.lmstudioBaseUrl} 
-                          onChange={(e) => onConfigChange({ lmstudioBaseUrl: e.target.value })}
-                          className="bg-muted/30 border-border/50 text-xs"
-                          placeholder="http://localhost:1234"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Hugging Face API Key</Label>
-                        <Input 
-                          type="password"
-                          value={config.huggingfaceApiKey} 
-                          onChange={(e) => onConfigChange({ huggingfaceApiKey: e.target.value })}
-                          className="bg-muted/30 border-border/50 text-xs"
-                          placeholder="hf_..."
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Preferred HF Model</Label>
-                        <Input 
-                          value={config.huggingfaceModel} 
-                          onChange={(e) => onConfigChange({ huggingfaceModel: e.target.value })}
-                          className="bg-muted/30 border-border/50 text-xs"
-                        />
-                      </div>
-                    </div>
-                  </DialogContent>
-                </Dialog>
+        <div className="flex items-center gap-1">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" className="rounded-xl hover:bg-accent/10 hover:text-accent">
+                <Layers className="w-5 h-5" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-48 bg-card border-border/50 shadow-2xl" side="top" align="start">
+              <div className="flex flex-col gap-2 p-1">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-2">Provider Bridge</span>
+                <ProviderItem 
+                  active={currentProvider === 'ollama'} 
+                  label="Ollama" 
+                  onClick={() => onProviderChange('ollama')} 
+                />
+                <ProviderItem 
+                  active={currentProvider === 'lmstudio'} 
+                  label="LM Studio" 
+                  onClick={() => onProviderChange('lmstudio')} 
+                />
+                <ProviderItem 
+                  active={currentProvider === 'huggingface'} 
+                  label="Cloud (HGF)" 
+                  onClick={() => onProviderChange('huggingface')} 
+                />
               </div>
-              <ProviderItem 
-                active={currentProvider === 'ollama'} 
-                label="Ollama (Local)" 
-                status={config.ollamaBaseUrl ? 'configured' : 'needed'}
-                onClick={() => onProviderChange('ollama')} 
-              />
-              <ProviderItem 
-                active={currentProvider === 'lmstudio'} 
-                label="LM Studio" 
-                status={config.lmstudioBaseUrl ? 'configured' : 'needed'}
-                onClick={() => onProviderChange('lmstudio')} 
-              />
-              <ProviderItem 
-                active={currentProvider === 'huggingface'} 
-                label="Hugging Face" 
-                status={config.huggingfaceApiKey ? 'configured' : 'needed'}
-                onClick={() => onProviderChange('huggingface')} 
-              />
-            </div>
-          </PopoverContent>
-        </Popover>
+            </PopoverContent>
+          </Popover>
+
+          <Select value={selectedModel} onValueChange={onModelChange}>
+            <SelectTrigger className="w-[140px] h-9 bg-muted/30 border-none text-[10px] font-bold uppercase tracking-tighter focus:ring-0">
+              <Box className="w-3 h-3 mr-2 text-accent" />
+              <SelectValue placeholder="Model" />
+            </SelectTrigger>
+            <SelectContent className="bg-card border-border/50">
+              {availableModels.length > 0 ? (
+                availableModels.map(m => (
+                  <SelectItem key={m} value={m} className="text-[10px] uppercase font-medium">
+                    {m}
+                  </SelectItem>
+                ))
+              ) : (
+                <div className="px-2 py-1.5 text-[9px] text-muted-foreground uppercase">No models detected</div>
+              )}
+            </SelectContent>
+          </Select>
+        </div>
 
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-          placeholder="Input intent to stitch information..."
-          className="flex-1 bg-transparent border-none focus:ring-0 text-sm px-4 py-3 placeholder:text-muted-foreground/60"
+          placeholder={`Stitch intent using ${selectedModel || 'active node'}...`}
+          className="flex-1 bg-transparent border-none focus:ring-0 text-sm px-4 py-3 placeholder:text-muted-foreground/40"
         />
 
         <div className="flex items-center gap-1 pr-1">
@@ -172,16 +145,11 @@ export function CommandBar({
           </Button>
         </div>
       </div>
-      <div className="flex justify-center mt-2">
-        <p className="text-[10px] text-muted-foreground tracking-widest uppercase flex items-center gap-2">
-          <Zap className="w-3 h-3 text-accent" /> ZeroGPT Node v1.0.4-Loom
-        </p>
-      </div>
     </div>
   );
 }
 
-function ProviderItem({ active, label, status, onClick }: { active: boolean, label: string, status: 'configured' | 'needed', onClick: () => void }) {
+function ProviderItem({ active, label, onClick }: { active: boolean, label: string, onClick: () => void }) {
   return (
     <button 
       onClick={onClick}
@@ -191,10 +159,7 @@ function ProviderItem({ active, label, status, onClick }: { active: boolean, lab
       )}
     >
       <span>{label}</span>
-      <div className={cn(
-        "w-1 h-1 rounded-full",
-        status === 'configured' ? "bg-green-500" : "bg-destructive animate-pulse"
-      )} />
+      {active && <div className="w-1 h-1 rounded-full bg-accent shadow-[0_0_5px_hsl(var(--accent))]" />}
     </button>
   );
 }

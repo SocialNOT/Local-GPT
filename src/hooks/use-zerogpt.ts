@@ -1,14 +1,14 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState, Provider, Message, Thread, Artifact, ProviderConfig } from '@/lib/types';
 import { promptResponseGeneration } from '@/ai/flows/prompt-response-generation';
 import { smartToolExecution } from '@/ai/flows/smart-tool-execution';
 import { contextAwareChat } from '@/ai/flows/context-aware-chat';
 
-const STORAGE_KEY = 'zerogpt_threads_v2';
-const CONFIG_KEY = 'zerogpt_config';
+const STORAGE_KEY = 'zerogpt_threads_v3';
+const CONFIG_KEY = 'zerogpt_config_v3';
 
 const DEFAULT_CONFIG: ProviderConfig = {
   ollamaBaseUrl: 'http://localhost:11434',
@@ -16,8 +16,6 @@ const DEFAULT_CONFIG: ProviderConfig = {
   huggingfaceApiKey: '',
   huggingfaceModel: 'meta-llama/Llama-3.2-3B-Instruct',
 };
-
-const CONTEXT_SUMMARY_THRESHOLD = 8; // Summarize after this many messages
 
 export function useZeroGPT() {
   const [state, setState] = useState<AppState>({
@@ -31,9 +29,41 @@ export function useZeroGPT() {
     threads: [],
     activeThreadId: null,
     isSidebarOpen: true,
-    vramUsage: 42,
+    vramUsage: 24,
     config: DEFAULT_CONFIG,
+    availableModels: [],
+    selectedModel: '',
   });
+
+  const stateRef = useRef(state);
+  useEffect(() => { stateRef.current = state; }, [state]);
+
+  const fetchModels = useCallback(async (provider: Provider, config: ProviderConfig) => {
+    try {
+      let models: string[] = [];
+      if (provider === 'ollama') {
+        const res = await fetch(`${config.ollamaBaseUrl}/api/tags`);
+        const data = await res.json();
+        models = data.models?.map((m: any) => m.name) || [];
+      } else if (provider === 'lmstudio') {
+        const res = await fetch(`${config.lmstudioBaseUrl}/v1/models`);
+        const data = await res.json();
+        models = data.data?.map((m: any) => m.id) || [];
+      } else if (provider === 'huggingface') {
+        models = [config.huggingfaceModel];
+      }
+
+      setState(prev => ({
+        ...prev,
+        availableModels: Array.from(new Set([...prev.availableModels, ...models])),
+        selectedModel: prev.selectedModel || models[0] || '',
+      }));
+      return models;
+    } catch (e) {
+      console.error(`Failed to fetch models for ${provider}`, e);
+      return [];
+    }
+  }, []);
 
   const checkProviderStatus = useCallback(async (provider: Provider, config: ProviderConfig) => {
     setState(prev => ({
@@ -41,29 +71,31 @@ export function useZeroGPT() {
       providersStatus: { ...prev.providersStatus, [provider]: 'checking' }
     }));
 
-    // Simulated health checks with a small delay for realism
-    await new Promise(r => setTimeout(r, 800));
-
-    let isOnline = false;
-    if (provider === 'ollama') isOnline = config.ollamaBaseUrl.includes('localhost') || config.ollamaBaseUrl.length > 10;
-    if (provider === 'lmstudio') isOnline = config.lmstudioBaseUrl.includes('localhost') || config.lmstudioBaseUrl.length > 10;
-    if (provider === 'huggingface') isOnline = config.huggingfaceApiKey.length > 10;
-
-    setState(prev => ({
-      ...prev,
-      providersStatus: { ...prev.providersStatus, [provider]: isOnline ? 'online' : 'offline' }
-    }));
-    
-    return isOnline;
-  }, []);
+    try {
+      const models = await fetchModels(provider, config);
+      const isOnline = models.length > 0 || (provider === 'huggingface' && config.huggingfaceApiKey.length > 0);
+      
+      setState(prev => ({
+        ...prev,
+        providersStatus: { ...prev.providersStatus, [provider]: isOnline ? 'online' : 'offline' }
+      }));
+      return isOnline;
+    } catch (err) {
+      setState(prev => ({
+        ...prev,
+        providersStatus: { ...prev.providersStatus, [provider]: 'offline' }
+      }));
+      return false;
+    }
+  }, [fetchModels]);
 
   const checkAllProviders = useCallback(async (config: ProviderConfig) => {
-    Object.keys(state.providersStatus).forEach(p => {
-      checkProviderStatus(p as Provider, config);
-    });
-  }, [checkProviderStatus, state.providersStatus]);
+    const providers: Provider[] = ['ollama', 'lmstudio', 'huggingface'];
+    for (const p of providers) {
+      checkProviderStatus(p, config);
+    }
+  }, [checkProviderStatus]);
 
-  // Load from LocalStorage
   useEffect(() => {
     const savedThreads = localStorage.getItem(STORAGE_KEY);
     const savedConfig = localStorage.getItem(CONFIG_KEY);
@@ -76,11 +108,11 @@ export function useZeroGPT() {
     } else {
       threads = [{
         id: 'welcome',
-        title: 'Initialize Node',
+        title: 'Loom Initialized',
         messages: [{
           id: 'welcome-msg',
           role: 'assistant',
-          content: '### ZeroGPT v1.0.4 Loom\n\nSystems online. Provider bridge active. All stitches are persisted to local IndexedDB-emulated storage. \n\nHow should we aggregate intent today?',
+          content: '### ZeroGPT v1.0.5 // PROD\n\nReal-time provider bridge active. Local nodes detected. Please verify your endpoints in the Orbital Dock.',
           timestamp: Date.now(),
         }],
         createdAt: Date.now(),
@@ -100,13 +132,10 @@ export function useZeroGPT() {
     }));
 
     checkAllProviders(config);
-  }, []);
+  }, [checkAllProviders]);
 
-  // Sync back to storage
   useEffect(() => {
-    if (state.threads.length > 0) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.threads));
-    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.threads));
   }, [state.threads]);
 
   useEffect(() => {
@@ -130,17 +159,15 @@ export function useZeroGPT() {
     }));
   }, []);
 
-  const setProvider = useCallback((p: Provider) => {
-    setState(prev => ({ ...prev, currentProvider: p }));
+  const setProvider = useCallback((provider: Provider) => {
+    setState(prev => ({ ...prev, currentProvider: provider }));
   }, []);
 
-  const updateConfig = useCallback((newConfig: Partial<ProviderConfig>) => {
-    setState(prev => {
-      const updated = { ...prev.config, ...newConfig };
-      // We don't auto-check all here to avoid excessive noise, 
-      // specific UI elements can trigger checks.
-      return { ...prev, config: updated };
-    });
+  const updateConfig = useCallback((updates: Partial<ProviderConfig>) => {
+    setState(prev => ({
+      ...prev,
+      config: { ...prev.config, ...updates }
+    }));
   }, []);
 
   const toggleTool = useCallback((tool: string) => {
@@ -153,7 +180,8 @@ export function useZeroGPT() {
   }, []);
 
   const sendMessage = useCallback(async (content: string) => {
-    if (!state.activeThreadId || !content.trim()) return;
+    const currentState = stateRef.current;
+    if (!currentState.activeThreadId || !content.trim()) return;
 
     const userMsg: Message = {
       id: crypto.randomUUID(),
@@ -190,50 +218,11 @@ export function useZeroGPT() {
     }));
 
     try {
-      // 1. Context Compression Logic
-      let summarizedContext = "";
-      if (activeThread && activeThread.messages.length >= CONTEXT_SUMMARY_THRESHOLD) {
-        const historyForSummary = activeThread.messages.map(m => ({
-          role: m.role === 'assistant' ? 'model' as const : 'user' as const,
-          content: m.content
-        }));
-        const summaryResult = await contextAwareChat({ conversationHistory: historyForSummary });
-        summarizedContext = summaryResult.summarizedConversation;
-      }
+      const { currentProvider, config, selectedModel } = currentState;
+      let fullResponse = '';
 
-      // 2. Intent Routing
-      const needsTools = content.toLowerCase().includes('weather') || 
-                         content.toLowerCase().includes('log') || 
-                         content.toLowerCase().includes('search');
-      
-      let finalResponse = '';
-      let toolsUsed: string[] = [];
-      let artifacts: Artifact[] = [];
-
-      if (needsTools) {
-        finalResponse = await smartToolExecution(content);
-        toolsUsed = ['mcp_node_resolver', 'file_system_probe'];
-        artifacts = [{
-          type: 'code',
-          title: 'System Analysis Node',
-          language: 'json',
-          content: JSON.stringify({
-            status: "ANALYZED",
-            node: "LOCAL_VRAM_POOL",
-            metrics: { load: "42%", entropy: 0.12, tools: toolsUsed }
-          }, null, 2)
-        }];
-      } else {
-        const contextPrepend = summarizedContext ? `[CONTEXT SUMMARY: ${summarizedContext}]\n\n` : '';
-        const result = await promptResponseGeneration({ prompt: contextPrepend + content });
-        finalResponse = result.response;
-      }
-
-      // 3. Streaming Simulation (Reactive UI)
-      const words = finalResponse.split(' ');
-      let currentContent = '';
-      for (let i = 0; i < words.length; i++) {
-        currentContent += (i === 0 ? '' : ' ') + words[i];
+      const updateUI = (chunk: string) => {
+        fullResponse += chunk;
         setState(prev => ({
           ...prev,
           threads: prev.threads.map(t =>
@@ -241,16 +230,76 @@ export function useZeroGPT() {
               ? {
                   ...t,
                   messages: t.messages.map(m =>
-                    m.id === assistantMsgId ? { ...m, content: currentContent } : m
+                    m.id === assistantMsgId ? { ...m, content: fullResponse } : m
                   )
                 }
               : t
           )
         }));
-        await new Promise(r => setTimeout(r, 15 + Math.random() * 20)); // Realistic token cadence
+      };
+
+      if (currentProvider === 'ollama') {
+        const response = await fetch(`${config.ollamaBaseUrl}/api/chat`, {
+          method: 'POST',
+          body: JSON.stringify({
+            model: selectedModel || 'llama3',
+            messages: [{ role: 'user', content }],
+            stream: true,
+          }),
+        });
+
+        const reader = response.body?.getReader();
+        if (!reader) throw new Error("No reader");
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunk = new TextDecoder().decode(value);
+          const lines = chunk.split('\n').filter(Boolean);
+          for (const line of lines) {
+            try {
+              const json = JSON.parse(line);
+              if (json.message?.content) updateUI(json.message.content);
+            } catch (e) {
+              // Ignore partial JSON lines
+            }
+          }
+        }
+      } else if (currentProvider === 'lmstudio') {
+        const response = await fetch(`${config.lmstudioBaseUrl}/v1/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: selectedModel,
+            messages: [{ role: 'user', content }],
+            stream: true,
+          }),
+        });
+
+        const reader = response.body?.getReader();
+        if (!reader) throw new Error("No reader");
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunk = new TextDecoder().decode(value);
+          const lines = chunk.split('\n').filter(l => l.startsWith('data: '));
+          for (const line of lines) {
+            const dataStr = line.replace('data: ', '').trim();
+            if (dataStr === '[DONE]') break;
+            try {
+              const json = JSON.parse(dataStr);
+              if (json.choices?.[0]?.delta?.content) updateUI(json.choices[0].delta.content);
+            } catch (e) {
+              // Ignore partial data
+            }
+          }
+        }
+      } else {
+        const result = await promptResponseGeneration({ prompt: content });
+        updateUI(result.response);
       }
 
-      // 4. Final State Commit
       setState(prev => ({
         ...prev,
         threads: prev.threads.map(t =>
@@ -258,21 +307,14 @@ export function useZeroGPT() {
             ? {
                 ...t,
                 messages: t.messages.map(m =>
-                  m.id === assistantMsgId ? { 
-                    ...m, 
-                    content: finalResponse, 
-                    isStreaming: false, 
-                    toolsUsed,
-                    artifacts,
-                    summarizedContext
-                  } : m
+                  m.id === assistantMsgId ? { ...m, isStreaming: false, content: fullResponse } : m
                 )
               }
             : t
         )
       }));
 
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
       setState(prev => ({
         ...prev,
@@ -283,7 +325,7 @@ export function useZeroGPT() {
                 messages: t.messages.map(m =>
                   m.id === assistantMsgId ? { 
                     ...m, 
-                    content: "ERROR: Failed to establish provider bridge connection. Ensure local node is active.", 
+                    content: `ERROR: Failed to connect to ${currentState.currentProvider}. Ensure the service is running.`, 
                     isStreaming: false 
                   } : m
                 )
@@ -292,7 +334,7 @@ export function useZeroGPT() {
         )
       }));
     }
-  }, [state.activeThreadId, activeThread]);
+  }, []);
 
   return {
     ...state,
@@ -305,5 +347,6 @@ export function useZeroGPT() {
     toggleTool,
     setActiveThread: (id: string) => setState(prev => ({ ...prev, activeThreadId: id })),
     setSidebarOpen: (open: boolean) => setState(prev => ({ ...prev, isSidebarOpen: open })),
+    setSelectedModel: (model: string) => setState(prev => ({ ...prev, selectedModel: model })),
   };
 }
