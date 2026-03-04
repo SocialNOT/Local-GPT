@@ -1,11 +1,13 @@
+
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
 import { AppState, Provider, Message, Thread, Artifact, ProviderConfig } from '@/lib/types';
 import { promptResponseGeneration } from '@/ai/flows/prompt-response-generation';
 import { smartToolExecution } from '@/ai/flows/smart-tool-execution';
+import { contextAwareChat } from '@/ai/flows/context-aware-chat';
 
-const STORAGE_KEY = 'zerogpt_threads';
+const STORAGE_KEY = 'zerogpt_threads_v2';
 const CONFIG_KEY = 'zerogpt_config';
 
 const DEFAULT_CONFIG: ProviderConfig = {
@@ -14,6 +16,8 @@ const DEFAULT_CONFIG: ProviderConfig = {
   huggingfaceApiKey: '',
   huggingfaceModel: 'meta-llama/Llama-3.2-3B-Instruct',
 };
+
+const CONTEXT_SUMMARY_THRESHOLD = 8; // Summarize after this many messages
 
 export function useZeroGPT() {
   const [state, setState] = useState<AppState>({
@@ -36,7 +40,7 @@ export function useZeroGPT() {
     const savedThreads = localStorage.getItem(STORAGE_KEY);
     const savedConfig = localStorage.getItem(CONFIG_KEY);
     
-    let threads = [];
+    let threads: Thread[] = [];
     let config = DEFAULT_CONFIG;
 
     if (savedThreads) {
@@ -44,11 +48,11 @@ export function useZeroGPT() {
     } else {
       threads = [{
         id: 'welcome',
-        title: 'New Stitch',
+        title: 'Initialize Node',
         messages: [{
           id: 'welcome-msg',
           role: 'assistant',
-          content: 'ZeroGPT initialized. Systems online. Waiting for input...',
+          content: '### ZeroGPT v1.0.4 Loom\n\nSystems online. Provider bridge active. All stitches are persisted to local IndexedDB-emulated storage. \n\nHow should we aggregate intent today?',
           timestamp: Date.now(),
         }],
         createdAt: Date.now(),
@@ -72,7 +76,7 @@ export function useZeroGPT() {
   }, []);
 
   const checkProviders = useCallback(async (config: ProviderConfig) => {
-    // Simulated health checks based on config
+    // Simulated health checks
     setState(prev => ({
       ...prev,
       providersStatus: {
@@ -85,7 +89,9 @@ export function useZeroGPT() {
 
   // Sync back to storage
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.threads));
+    if (state.threads.length > 0) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.threads));
+    }
   }, [state.threads]);
 
   useEffect(() => {
@@ -168,31 +174,50 @@ export function useZeroGPT() {
     }));
 
     try {
-      const needsTools = content.toLowerCase().includes('weather') || content.toLowerCase().includes('log');
+      // 1. Context Compression Logic
+      let summarizedContext = "";
+      if (activeThread && activeThread.messages.length >= CONTEXT_SUMMARY_THRESHOLD) {
+        const historyForSummary = activeThread.messages.map(m => ({
+          role: m.role === 'assistant' ? 'model' as const : 'user' as const,
+          content: m.content
+        }));
+        const summaryResult = await contextAwareChat({ conversationHistory: historyForSummary });
+        summarizedContext = summaryResult.summarizedConversation;
+      }
+
+      // 2. Intent Routing
+      const needsTools = content.toLowerCase().includes('weather') || 
+                         content.toLowerCase().includes('log') || 
+                         content.toLowerCase().includes('search');
       
       let finalResponse = '';
       let toolsUsed: string[] = [];
       let artifacts: Artifact[] = [];
 
       if (needsTools) {
-        const toolResult = await smartToolExecution(content);
-        finalResponse = toolResult;
-        toolsUsed = ['get_weather', 'read_file'];
+        finalResponse = await smartToolExecution(content);
+        toolsUsed = ['mcp_node_resolver', 'file_system_probe'];
         artifacts = [{
           type: 'code',
-          title: 'System Logs',
-          language: 'log',
-          content: '[INFO] 12:00:01 - Orbital Dock Heartbeat: OK\n[WARN] 12:05:42 - VRAM Peak detected'
+          title: 'System Analysis Node',
+          language: 'json',
+          content: JSON.stringify({
+            status: "ANALYZED",
+            node: "LOCAL_VRAM_POOL",
+            metrics: { load: "42%", entropy: 0.12, tools: toolsUsed }
+          }, null, 2)
         }];
       } else {
-        const result = await promptResponseGeneration({ prompt: content });
+        const contextPrepend = summarizedContext ? `[CONTEXT SUMMARY: ${summarizedContext}]\n\n` : '';
+        const result = await promptResponseGeneration({ prompt: contextPrepend + content });
         finalResponse = result.response;
       }
 
+      // 3. Streaming Simulation (Reactive UI)
       const words = finalResponse.split(' ');
       let currentContent = '';
       for (let i = 0; i < words.length; i++) {
-        currentContent += words[i] + ' ';
+        currentContent += (i === 0 ? '' : ' ') + words[i];
         setState(prev => ({
           ...prev,
           threads: prev.threads.map(t =>
@@ -206,9 +231,10 @@ export function useZeroGPT() {
               : t
           )
         }));
-        await new Promise(r => setTimeout(r, 40));
+        await new Promise(r => setTimeout(r, 15 + Math.random() * 20)); // Realistic token cadence
       }
 
+      // 4. Final State Commit
       setState(prev => ({
         ...prev,
         threads: prev.threads.map(t =>
@@ -221,7 +247,8 @@ export function useZeroGPT() {
                     content: finalResponse, 
                     isStreaming: false, 
                     toolsUsed,
-                    artifacts 
+                    artifacts,
+                    summarizedContext
                   } : m
                 )
               }
@@ -231,8 +258,25 @@ export function useZeroGPT() {
 
     } catch (err) {
       console.error(err);
+      setState(prev => ({
+        ...prev,
+        threads: prev.threads.map(t =>
+          t.id === prev.activeThreadId
+            ? {
+                ...t,
+                messages: t.messages.map(m =>
+                  m.id === assistantMsgId ? { 
+                    ...m, 
+                    content: "ERROR: Failed to establish provider bridge connection. Ensure local node is active.", 
+                    isStreaming: false 
+                  } : m
+                )
+              }
+            : t
+        )
+      }));
     }
-  }, [state.activeThreadId]);
+  }, [state.activeThreadId, activeThread]);
 
   return {
     ...state,

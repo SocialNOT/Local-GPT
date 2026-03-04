@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -23,7 +24,7 @@
     --border: 210 11% 20%;
     --input: 210 11% 20%;
     --ring: 222 70% 50%;
-    --radius: 0.75rem;
+    --radius: 0.5rem;
     --chart-1: 222 70% 50%;
     --chart-2: 191 88% 71%;
     --chart-3: 197 37% 24%;
@@ -45,19 +46,19 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-body antialiased selection:bg-primary/30;
+    @apply bg-background text-foreground font-body antialiased selection:bg-accent/30 selection:text-white;
   }
 }
 
 .blur-to-clear {
-  animation: blurIn 0.2s ease-out forwards;
+  animation: blurIn 0.3s cubic-bezier(0.23, 1, 0.32, 1) forwards;
 }
 
 @keyframes blurIn {
   from {
-    filter: blur(8px);
+    filter: blur(12px);
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(10px);
   }
   to {
     filter: blur(0);
@@ -67,19 +68,32 @@
 }
 
 .orbital-dock-glow {
-  box-shadow: 0 0 15px hsl(var(--accent) / 0.3);
+  box-shadow: 0 0 25px hsl(var(--accent) / 0.15), inset 0 0 10px hsl(var(--accent) / 0.05);
 }
 
 .custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
+  width: 5px;
 }
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
   background: hsl(var(--border));
-  border-radius: 10px;
+  border-radius: 2px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground));
+}
+
+/* Markdown LaTeX styles */
+.katex-display {
+  @apply my-6 p-4 bg-muted/20 border border-border/50 rounded-lg overflow-x-auto;
+}
+
+.prose pre {
+  @apply bg-transparent p-0 m-0;
+}
+
+.prose code {
+  @apply font-code font-normal;
 }

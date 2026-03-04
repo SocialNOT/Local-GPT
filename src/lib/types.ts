@@ -1,3 +1,4 @@
+
 export type Provider = 'ollama' | 'lmstudio' | 'huggingface';
 
 export interface ProviderConfig {
@@ -15,6 +16,7 @@ export interface Message {
   artifacts?: Artifact[];
   toolsUsed?: string[];
   isStreaming?: boolean;
+  summarizedContext?: string; // Stores context summary used for this response
 }
 
 export interface Artifact {
