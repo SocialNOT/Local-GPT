@@ -4,8 +4,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState, Provider, Message, Thread, Artifact, ProviderConfig } from '@/lib/types';
 import { promptResponseGeneration } from '@/ai/flows/prompt-response-generation';
-import { smartToolExecution } from '@/ai/flows/smart-tool-execution';
-import { contextAwareChat } from '@/ai/flows/context-aware-chat';
 
 const STORAGE_KEY = 'zerogpt_threads_v3';
 const CONFIG_KEY = 'zerogpt_config_v3';
@@ -39,20 +37,43 @@ export function useZeroGPT() {
   useEffect(() => { stateRef.current = state; }, [state]);
 
   const fetchModels = useCallback(async (provider: Provider, config: ProviderConfig) => {
+    // Use AbortController for timeouts to prevent hanging fetches
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 2000);
+
     try {
       let models: string[] = [];
       if (provider === 'ollama') {
-        const res = await fetch(`${config.ollamaBaseUrl}/api/tags`);
+        if (!config.ollamaBaseUrl) return [];
+        // Catch fetch error immediately to prevent bubble-up TypeErrors
+        const res = await fetch(`${config.ollamaBaseUrl}/api/tags`, { 
+          signal: controller.signal 
+        }).catch(() => null);
+        
+        if (!res || !res.ok) {
+          clearTimeout(timeoutId);
+          return [];
+        }
         const data = await res.json();
         models = data.models?.map((m: any) => m.name) || [];
       } else if (provider === 'lmstudio') {
-        const res = await fetch(`${config.lmstudioBaseUrl}/v1/models`);
+        if (!config.lmstudioBaseUrl) return [];
+        const res = await fetch(`${config.lmstudioBaseUrl}/v1/models`, { 
+          signal: controller.signal 
+        }).catch(() => null);
+        
+        if (!res || !res.ok) {
+          clearTimeout(timeoutId);
+          return [];
+        }
         const data = await res.json();
         models = data.data?.map((m: any) => m.id) || [];
       } else if (provider === 'huggingface') {
         models = [config.huggingfaceModel];
       }
 
+      clearTimeout(timeoutId);
+      
       setState(prev => ({
         ...prev,
         availableModels: Array.from(new Set([...prev.availableModels, ...models])),
@@ -60,7 +81,7 @@ export function useZeroGPT() {
       }));
       return models;
     } catch (e) {
-      console.error(`Failed to fetch models for ${provider}`, e);
+      clearTimeout(timeoutId);
       return [];
     }
   }, []);
@@ -104,8 +125,14 @@ export function useZeroGPT() {
     let config = DEFAULT_CONFIG;
 
     if (savedThreads) {
-      threads = JSON.parse(savedThreads);
-    } else {
+      try {
+        threads = JSON.parse(savedThreads);
+      } catch (e) {
+        threads = [];
+      }
+    }
+
+    if (threads.length === 0) {
       threads = [{
         id: 'welcome',
         title: 'Loom Initialized',
@@ -121,7 +148,11 @@ export function useZeroGPT() {
     }
 
     if (savedConfig) {
-      config = { ...DEFAULT_CONFIG, ...JSON.parse(savedConfig) };
+      try {
+        config = { ...DEFAULT_CONFIG, ...JSON.parse(savedConfig) };
+      } catch (e) {
+        config = DEFAULT_CONFIG;
+      }
     }
 
     setState(prev => ({ 
@@ -135,7 +166,9 @@ export function useZeroGPT() {
   }, [checkAllProviders]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.threads));
+    if (state.threads.length > 0) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.threads));
+    }
   }, [state.threads]);
 
   useEffect(() => {
@@ -159,6 +192,10 @@ export function useZeroGPT() {
     }));
   }, []);
 
+  const setActiveThread = useCallback((id: string) => {
+    setState(prev => ({ ...prev, activeThreadId: id }));
+  }, []);
+
   const setProvider = useCallback((provider: Provider) => {
     setState(prev => ({ ...prev, currentProvider: provider }));
   }, []);
@@ -178,6 +215,18 @@ export function useZeroGPT() {
         : [...prev.activeTools, tool]
     }));
   }, []);
+
+  const setSidebarOpen = useCallback((open: boolean) => {
+    setState(prev => ({ ...prev, isSidebarOpen: open }));
+  }, []);
+
+  const setSelectedModel = useCallback((model: string) => {
+    setState(prev => ({ ...prev, selectedModel: model }));
+  }, []);
+
+  const testProvider = useCallback(async (p: Provider) => {
+    return checkProviderStatus(p, stateRef.current.config);
+  }, [checkProviderStatus]);
 
   const sendMessage = useCallback(async (content: string) => {
     const currentState = stateRef.current;
@@ -260,9 +309,7 @@ export function useZeroGPT() {
             try {
               const json = JSON.parse(line);
               if (json.message?.content) updateUI(json.message.content);
-            } catch (e) {
-              // Ignore partial JSON lines
-            }
+            } catch (e) {}
           }
         }
       } else if (currentProvider === 'lmstudio') {
@@ -290,9 +337,7 @@ export function useZeroGPT() {
             try {
               const json = JSON.parse(dataStr);
               if (json.choices?.[0]?.delta?.content) updateUI(json.choices[0].delta.content);
-            } catch (e) {
-              // Ignore partial data
-            }
+            } catch (e) {}
           }
         }
       } else {
@@ -315,7 +360,6 @@ export function useZeroGPT() {
       }));
 
     } catch (err: any) {
-      console.error(err);
       setState(prev => ({
         ...prev,
         threads: prev.threads.map(t =>
@@ -325,7 +369,7 @@ export function useZeroGPT() {
                 messages: t.messages.map(m =>
                   m.id === assistantMsgId ? { 
                     ...m, 
-                    content: `ERROR: Failed to connect to ${currentState.currentProvider}. Ensure the service is running.`, 
+                    content: `ERROR: Failed to connect to ${currentState.currentProvider}. Ensure the service is running and OLLAMA_ORIGINS is configured.`, 
                     isStreaming: false 
                   } : m
                 )
@@ -341,12 +385,12 @@ export function useZeroGPT() {
     activeThread,
     sendMessage,
     createThread,
+    setActiveThread,
     setProvider,
     updateConfig,
-    testProvider: (p: Provider) => checkProviderStatus(p, state.config),
+    testProvider,
     toggleTool,
-    setActiveThread: (id: string) => setState(prev => ({ ...prev, activeThreadId: id })),
-    setSidebarOpen: (open: boolean) => setState(prev => ({ ...prev, isSidebarOpen: open })),
-    setSelectedModel: (model: string) => setState(prev => ({ ...prev, selectedModel: model })),
+    setSidebarOpen,
+    setSelectedModel,
   };
 }
