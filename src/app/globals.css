@@ -4,6 +4,37 @@
 
 @layer base {
   :root {
+    --background: 0 0% 100%;
+    --foreground: 210 11% 10%;
+    --card: 0 0% 98%;
+    --card-foreground: 210 11% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 11% 10%;
+    --primary: 222 70% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 11% 96%;
+    --secondary-foreground: 210 11% 10%;
+    --muted: 210 11% 96%;
+    --muted-foreground: 210 5% 45%;
+    --accent: 222 70% 50%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 210 11% 90%;
+    --input: 210 11% 90%;
+    --ring: 222 70% 50%;
+    --radius: 0.5rem;
+    --sidebar-background: 210 11% 98%;
+    --sidebar-foreground: 210 11% 20%;
+    --sidebar-primary: 222 70% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 210 11% 94%;
+    --sidebar-accent-foreground: 222 70% 50%;
+    --sidebar-border: 210 11% 90%;
+    --sidebar-ring: 222 70% 50%;
+  }
+
+  .dark {
     --background: 210 11% 10%;
     --foreground: 0 0% 98%;
     --card: 210 11% 12%;
@@ -23,12 +54,6 @@
     --border: 210 11% 20%;
     --input: 210 11% 20%;
     --ring: 222 70% 50%;
-    --radius: 0.5rem;
-    --chart-1: 222 70% 50%;
-    --chart-2: 191 88% 71%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
     --sidebar-background: 210 11% 8%;
     --sidebar-foreground: 210 5% 85%;
     --sidebar-primary: 222 70% 50%;
@@ -67,7 +92,7 @@
 }
 
 .orbital-dock-glow {
-  box-shadow: 0 0 25px hsl(var(--accent) / 0.15), inset 0 0 10px hsl(var(--accent) / 0.05);
+  box-shadow: 0 0 25px hsl(var(--accent) / 0.1), inset 0 0 10px hsl(var(--accent) / 0.05);
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -84,7 +109,6 @@
   background: hsl(var(--muted-foreground));
 }
 
-/* Markdown LaTeX styles */
 .katex-display {
   @apply my-6 p-4 bg-muted/20 border border-border/50 rounded-lg overflow-x-auto;
 }

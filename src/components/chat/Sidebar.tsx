@@ -2,9 +2,10 @@
 
 import { Thread } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { MessageSquare, Plus, Search, Trash2, Hash } from 'lucide-react';
+import { MessageSquare, Plus, Search, Trash2, Hash, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 interface Props {
   threads: Thread[];
@@ -12,9 +13,12 @@ interface Props {
   onSelect: (id: string) => void;
   onCreate: () => void;
   isOpen: boolean;
+  onClose?: () => void;
 }
 
-export function Sidebar({ threads, activeId, onSelect, onCreate, isOpen }: Props) {
+export function Sidebar({ threads, activeId, onSelect, onCreate, isOpen, onClose }: Props) {
+  const isMobile = useIsMobile();
+
   return (
     <div className={cn(
       "fixed left-0 top-0 h-full bg-sidebar border-r border-sidebar-border transition-all duration-300 z-50 flex flex-col",
@@ -23,14 +27,26 @@ export function Sidebar({ threads, activeId, onSelect, onCreate, isOpen }: Props
       <div className="p-4 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold tracking-[0.2em] text-accent uppercase">History</span>
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            className="w-8 h-8 hover:bg-accent/10 hover:text-accent"
-            onClick={onCreate}
-          >
-            <Plus className="w-4 h-4" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="w-8 h-8 hover:bg-accent/10 hover:text-accent"
+              onClick={onCreate}
+            >
+              <Plus className="w-4 h-4" />
+            </Button>
+            {isMobile && (
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                className="w-8 h-8"
+                onClick={onClose}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            )}
+          </div>
         </div>
         
         <div className="relative">
@@ -47,7 +63,10 @@ export function Sidebar({ threads, activeId, onSelect, onCreate, isOpen }: Props
           {threads.map(thread => (
             <button
               key={thread.id}
-              onClick={() => onSelect(thread.id)}
+              onClick={() => {
+                onSelect(thread.id);
+                if (isMobile) onClose?.();
+              }}
               className={cn(
                 "group w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left transition-all duration-200",
                 activeId === thread.id 
