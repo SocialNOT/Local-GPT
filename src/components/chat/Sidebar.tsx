@@ -21,7 +21,7 @@ export function Sidebar({ threads, activeId, onSelect, onCreate, isOpen, onClose
 
   return (
     <div className={cn(
-      "fixed left-0 top-0 h-full bg-sidebar border-r border-sidebar-border transition-all duration-300 z-50 flex flex-col",
+      "fixed left-0 top-0 h-full bg-sidebar border-r border-sidebar-border transition-all duration-300 z-50 flex flex-col shadow-2xl",
       isOpen ? "w-64" : "w-0 overflow-hidden"
     )}>
       <div className="p-4 flex flex-col gap-4">

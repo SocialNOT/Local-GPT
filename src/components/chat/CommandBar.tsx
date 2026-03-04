@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo } from 'react';
@@ -49,11 +48,10 @@ export function CommandBar({
   onModelChange
 }: Props) {
   const [input, setInput] = useState('');
-  const [isStackOpen, setStackOpen] = useState(true);
+  const [isStackOpen, setStackOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'caps' | 'id' | 'arch' | 'logic'>('caps');
   const [selectedSubCategory, setSelectedSubCategory] = useState<string | null>(null);
 
-  // Grouping logic
   const personaCategories = useMemo(() => Array.from(new Set(PERSONAS.map(p => p.category))), []);
   const frameworkCategories = useMemo(() => Array.from(new Set(FRAMEWORKS.map(f => f.category))), []);
   const linguisticCategories = useMemo(() => Array.from(new Set(LINGUISTICS.map(l => l.category))), []);
@@ -69,7 +67,6 @@ export function CommandBar({
   const activeFramework = FRAMEWORKS.find(f => f.id === config.activeFrameworkId);
   const activeLogic = LINGUISTICS.find(l => config.activeLinguisticIds.includes(l.id));
 
-  // Reset sub-category when tab changes
   const handleTabChange = (tab: 'caps' | 'id' | 'arch' | 'logic') => {
     setActiveTab(tab);
     setSelectedSubCategory(null);
@@ -85,12 +82,12 @@ export function CommandBar({
         {isStackOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
       </button>
 
-      {/* Industrial Stack Console */}
+      {/* Industrial Stack Console - Responsive height and grid */}
       <div className={cn(
         "overflow-hidden transition-all duration-300 ease-in-out border border-border bg-background shadow-2xl",
         isStackOpen ? "max-h-[450px] mb-0 rounded-t-lg" : "max-h-0 mb-[-1px]"
       )}>
-        {/* Category Tabs */}
+        {/* Category Tabs - Grid 4 wide */}
         <div className="grid grid-cols-4 border-b border-border">
           <StackTab 
             id="caps" 
@@ -126,18 +123,17 @@ export function CommandBar({
           />
         </div>
 
-        {/* Console Content with Sub-Categories */}
-        <div className="flex bg-muted/5 min-h-[220px]">
-          {/* Sub-Category Sidebar (for ID, ARCH, LOGIC) */}
+        <div className="flex bg-muted/5 min-h-[220px] max-h-[300px] md:max-h-none overflow-hidden">
+          {/* Sub-Category Sidebar */}
           {activeTab !== 'caps' && (
-            <div className="w-32 border-r border-border/50 flex flex-col bg-muted/10">
+            <div className="w-24 md:w-32 border-r border-border/50 flex flex-col bg-muted/10">
               <ScrollArea className="flex-1">
                 {(activeTab === 'id' ? personaCategories : activeTab === 'arch' ? frameworkCategories : linguisticCategories).map(cat => (
                   <button
                     key={cat}
                     onClick={() => setSelectedSubCategory(cat)}
                     className={cn(
-                      "w-full text-left px-3 py-2 text-[9px] font-black uppercase tracking-widest border-b border-border/30 hover:bg-accent/5 transition-colors",
+                      "w-full text-left px-2 md:px-3 py-2 md:py-2.5 text-[8px] md:text-[9px] font-black uppercase tracking-widest border-b border-border/30 hover:bg-accent/5 transition-colors",
                       (selectedSubCategory === cat || (!selectedSubCategory && cat === (activeTab === 'id' ? personaCategories[0] : activeTab === 'arch' ? frameworkCategories[0] : linguisticCategories[0]))) 
                         ? "bg-accent/10 text-accent border-r-2 border-r-accent" 
                         : "text-muted-foreground"
@@ -151,9 +147,9 @@ export function CommandBar({
           )}
 
           {/* Grid Area */}
-          <div className="flex-1 p-4">
+          <div className="flex-1 p-2 md:p-4 overflow-hidden">
             {activeTab === 'caps' && (
-              <div className="grid grid-cols-3 sm:grid-cols-6 border border-foreground/20 rounded-sm">
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 border border-foreground/20 rounded-sm">
                 {AVAILABLE_TOOLS.map((tool) => {
                   const Icon = iconMap[tool.icon] || Zap;
                   const isActive = activeTools.includes(tool.id);
@@ -162,12 +158,12 @@ export function CommandBar({
                       key={tool.id}
                       onClick={() => onToggleTool(tool.id)}
                       className={cn(
-                        "flex flex-col items-center justify-center p-4 border-r border-b border-foreground/10 last:border-r-0 hover:bg-accent/5 transition-all group",
+                        "flex flex-col items-center justify-center p-3 md:p-4 border-r border-b border-foreground/10 last:border-r-0 hover:bg-accent/5 transition-all group",
                         isActive ? "bg-accent/10" : "opacity-60 grayscale hover:opacity-100 hover:grayscale-0"
                       )}
                     >
-                      <Icon className={cn("w-5 h-5 mb-2 transition-transform group-hover:scale-110", isActive ? "text-accent" : "text-muted-foreground")} />
-                      <span className={cn("text-[9px] font-bold tracking-widest uppercase", isActive ? "text-accent" : "text-muted-foreground")}>
+                      <Icon className={cn("w-4 h-4 md:w-5 md:h-5 mb-1 md:mb-2 transition-transform group-hover:scale-110", isActive ? "text-accent" : "text-muted-foreground")} />
+                      <span className={cn("text-[7px] md:text-[9px] font-bold tracking-widest uppercase text-center", isActive ? "text-accent" : "text-muted-foreground")}>
                         {tool.name}
                       </span>
                     </button>
@@ -177,8 +173,8 @@ export function CommandBar({
             )}
 
             {(activeTab === 'id' || activeTab === 'arch' || activeTab === 'logic') && (
-              <ScrollArea className="h-[220px] pr-2">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              <ScrollArea className="h-full pr-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pb-4">
                   {activeTab === 'id' && PERSONAS.filter(p => p.category === (selectedSubCategory || personaCategories[0])).map(p => (
                     <ConfigOption 
                       key={p.id}
@@ -218,25 +214,25 @@ export function CommandBar({
         </div>
       </div>
 
-      {/* Main Input Row */}
+      {/* Main Input Row - Responsive padding and controls */}
       <div className={cn(
-        "flex items-center bg-card border border-border p-1.5 shadow-2xl transition-all duration-300",
+        "flex items-center bg-card border border-border p-1 md:p-1.5 shadow-2xl transition-all duration-300",
         isStackOpen ? "rounded-b-2xl border-t-0" : "rounded-2xl"
       )}>
-        <div className="flex items-center gap-1 pl-2">
-          <button onClick={() => onProviderChange(currentProvider === 'ollama' ? 'lmstudio' : 'ollama')} className="p-2 hover:bg-accent/10 rounded-lg text-accent transition-colors">
-            <Layers className="w-5 h-5" />
+        <div className="flex items-center gap-0.5 md:gap-1 pl-1 md:pl-2">
+          <button onClick={() => onProviderChange(currentProvider === 'ollama' ? 'lmstudio' : 'ollama')} className="p-1.5 md:p-2 hover:bg-accent/10 rounded-lg text-accent transition-colors">
+            <Layers className="w-4 h-4 md:w-5 md:h-5" />
           </button>
           
-          <div className="hidden sm:block border-l border-border h-6 mx-2" />
+          <div className="hidden sm:block border-l border-border h-6 mx-1 md:mx-2" />
 
           <Select value={selectedModel} onValueChange={onModelChange}>
-            <SelectTrigger className="w-[140px] h-9 border-none bg-transparent text-[10px] font-bold uppercase tracking-tighter hover:bg-accent/5">
+            <SelectTrigger className="w-[100px] md:w-[140px] h-8 md:h-9 border-none bg-transparent text-[8px] md:text-[10px] font-bold uppercase tracking-tighter hover:bg-accent/5">
               <SelectValue placeholder="Model" />
             </SelectTrigger>
             <SelectContent>
               {availableModels.map(m => (
-                <SelectItem key={m} value={m} className="text-[10px] uppercase">{m}</SelectItem>
+                <SelectItem key={m} value={m} className="text-[9px] md:text-[10px] uppercase">{m}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -246,17 +242,17 @@ export function CommandBar({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-          placeholder={`Initialize intent via ${selectedModel || 'active engine'}...`}
-          className="flex-1 bg-transparent border-none focus:ring-0 text-sm px-4 py-3 placeholder:text-muted-foreground/40"
+          placeholder={`Initialize intent...`}
+          className="flex-1 bg-transparent border-none focus:ring-0 text-xs md:text-sm px-2 md:px-4 py-2.5 md:py-3 placeholder:text-muted-foreground/40"
         />
 
-        <div className="flex items-center gap-2 pr-1">
+        <div className="flex items-center gap-1 md:gap-2 pr-1">
           <Button 
             onClick={handleSend}
             disabled={!input.trim()}
-            className="rounded-xl bg-accent hover:bg-accent/90 text-accent-foreground w-10 h-10 p-0 shadow-lg shadow-accent/20 transition-all active:scale-95"
+            className="rounded-xl bg-accent hover:bg-accent/90 text-accent-foreground w-8 h-8 md:w-10 md:h-10 p-0 shadow-lg shadow-accent/20 transition-all active:scale-95"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-3.5 h-3.5 md:w-4 md:h-4" />
           </Button>
         </div>
       </div>
@@ -269,15 +265,15 @@ function StackTab({ label, sublabel, icon, isActive, onClick }: any) {
     <button 
       onClick={onClick}
       className={cn(
-        "flex flex-col items-center justify-center py-3 px-2 border-r border-border transition-all relative overflow-hidden",
+        "flex flex-col items-center justify-center py-2 md:py-3 px-1 md:px-2 border-r border-border transition-all relative overflow-hidden",
         isActive ? "bg-accent/5" : "hover:bg-accent/5 grayscale opacity-60"
       )}
     >
-      <div className={cn("flex items-center gap-2 mb-1", isActive ? "text-accent" : "text-foreground")}>
-        {icon}
-        <span className="text-[11px] font-black tracking-[0.2em]">{label}</span>
+      <div className={cn("flex items-center gap-1 md:gap-2 mb-0.5 md:mb-1", isActive ? "text-accent" : "text-foreground")}>
+        <span className="scale-75 md:scale-100">{icon}</span>
+        <span className="text-[9px] md:text-[11px] font-black tracking-[0.1em] md:tracking-[0.2em]">{label}</span>
       </div>
-      <span className={cn("text-[8px] font-bold tracking-widest uppercase truncate max-w-full px-2", isActive ? "text-accent/80" : "text-muted-foreground")}>
+      <span className={cn("text-[6px] md:text-[8px] font-bold tracking-widest uppercase truncate max-w-[60px] md:max-w-full px-1", isActive ? "text-accent/80" : "text-muted-foreground")}>
         {sublabel}
       </span>
       {isActive && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent" />}
@@ -290,19 +286,19 @@ function ConfigOption({ title, description, isActive, onClick }: any) {
     <button
       onClick={onClick}
       className={cn(
-        "flex flex-col items-start p-3 rounded-sm border text-left transition-all group",
+        "flex flex-col items-start p-2 md:p-3 rounded-sm border text-left transition-all group",
         isActive 
           ? "bg-accent/10 border-accent/50" 
           : "bg-muted/10 border-border/30 hover:bg-muted/30 hover:border-border/50"
       )}
     >
-      <div className="flex items-center justify-between w-full mb-1">
-        <span className={cn("text-[10px] font-bold uppercase tracking-widest", isActive ? "text-accent" : "text-foreground")}>
+      <div className="flex items-center justify-between w-full mb-0.5 md:mb-1">
+        <span className={cn("text-[8px] md:text-[10px] font-bold uppercase tracking-widest truncate", isActive ? "text-accent" : "text-foreground")}>
           {title}
         </span>
-        {isActive && <Check className="w-3 h-3 text-accent" />}
+        {isActive && <Check className="w-2.5 h-2.5 md:w-3 md:h-3 text-accent" />}
       </div>
-      <p className="text-[9px] leading-relaxed text-muted-foreground line-clamp-2 uppercase tracking-tighter italic">
+      <p className="text-[7px] md:text-[9px] leading-relaxed text-muted-foreground line-clamp-2 uppercase tracking-tighter italic">
         {description}
       </p>
     </button>

@@ -119,7 +119,7 @@ export default function Home() {
           <div className="absolute bottom-0 left-0 right-0 h-32 md:h-48 bg-gradient-to-t from-background via-background/80 to-transparent pointer-events-none z-10" />
         </div>
 
-        {/* Improved Fixed Positioning for Command Bar to avoid Sidebar Occlusion */}
+        {/* Floating Command Bar Wrapper with Sidebar Awareness */}
         <div className={`fixed bottom-0 left-0 right-0 transition-all duration-300 z-40 pointer-events-none ${isSidebarOpen && !isMobile ? 'md:pl-64' : 'pl-0'}`}>
           <div className="px-4 pb-4 md:pb-8 flex justify-center">
             <CommandBar 
