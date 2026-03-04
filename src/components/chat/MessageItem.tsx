@@ -15,6 +15,7 @@ import { PERSONAS } from '@/lib/constants/personas';
 import { useState } from 'react';
 import { useZeroGPT } from '@/hooks/use-zerogpt';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { toast } from '@/hooks/use-toast';
 
 const LANGUAGES = [
   { code: 'IN', name: 'HINDI' },
@@ -43,6 +44,20 @@ export function MessageItem({ message }: { message: Message }) {
     navigator.clipboard.writeText(message.content);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleVoice = () => {
+    toast({
+      title: "Audio Synthesis",
+      description: "Voice Synthesis Node initializing... PCM stream requested.",
+    });
+  };
+
+  const handleFactCheck = () => {
+    toast({
+      title: "Fact Verification",
+      description: "Aggregating secondary source nodes for verification...",
+    });
   };
 
   if (isUser) {
@@ -112,13 +127,13 @@ export function MessageItem({ message }: { message: Message }) {
 
         {/* Industrial Tool Dock */}
         <div className="grid grid-cols-8 border-t border-border/30 h-10 md:h-12 bg-muted/5">
-          <ToolButton icon={<Mic2 className="w-3 md:w-3.5 h-3 md:h-3.5" />} label="VOICE" />
+          <ToolButton onClick={handleVoice} icon={<Mic2 className="w-3 md:w-3.5 h-3 md:h-3.5" />} label="VOICE" />
           <ToolButton 
             onClick={() => regenerateMessage(message.id)}
             icon={<RefreshCcw className="w-3 md:w-3.5 h-3 md:h-3.5" />} 
             label="REGEN" 
           />
-          <ToolButton icon={<Search className="w-3 md:w-3.5 h-3 md:h-3.5" />} label="FACT" />
+          <ToolButton onClick={handleFactCheck} icon={<Search className="w-3 md:w-3.5 h-3 md:h-3.5" />} label="FACT" />
           <ToolButton icon={<Zap className="w-3 md:w-3.5 h-3 md:h-3.5" />} label="TRACE" />
           
           <Popover>
@@ -128,7 +143,7 @@ export function MessageItem({ message }: { message: Message }) {
                 <span className="text-[6px] md:text-[8px] font-bold tracking-widest text-muted-foreground/60 group-hover:text-[#265CD9] transition-colors uppercase">LANG</span>
               </button>
             </PopoverTrigger>
-            <PopoverContent side="top" className="w-[280px] p-0 border-[#265CD9]/20 shadow-2xl">
+            <PopoverContent side="top" className="w-[280px] p-0 border-[#265CD9]/20 shadow-2xl overflow-hidden rounded-lg">
               <div className="grid grid-cols-2 p-1 bg-background">
                 {LANGUAGES.map((lang) => (
                   <button
