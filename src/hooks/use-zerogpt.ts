@@ -35,6 +35,34 @@ export function useZeroGPT() {
     config: DEFAULT_CONFIG,
   });
 
+  const checkProviderStatus = useCallback(async (provider: Provider, config: ProviderConfig) => {
+    setState(prev => ({
+      ...prev,
+      providersStatus: { ...prev.providersStatus, [provider]: 'checking' }
+    }));
+
+    // Simulated health checks with a small delay for realism
+    await new Promise(r => setTimeout(r, 800));
+
+    let isOnline = false;
+    if (provider === 'ollama') isOnline = config.ollamaBaseUrl.includes('localhost') || config.ollamaBaseUrl.length > 10;
+    if (provider === 'lmstudio') isOnline = config.lmstudioBaseUrl.includes('localhost') || config.lmstudioBaseUrl.length > 10;
+    if (provider === 'huggingface') isOnline = config.huggingfaceApiKey.length > 10;
+
+    setState(prev => ({
+      ...prev,
+      providersStatus: { ...prev.providersStatus, [provider]: isOnline ? 'online' : 'offline' }
+    }));
+    
+    return isOnline;
+  }, []);
+
+  const checkAllProviders = useCallback(async (config: ProviderConfig) => {
+    Object.keys(state.providersStatus).forEach(p => {
+      checkProviderStatus(p as Provider, config);
+    });
+  }, [checkProviderStatus, state.providersStatus]);
+
   // Load from LocalStorage
   useEffect(() => {
     const savedThreads = localStorage.getItem(STORAGE_KEY);
@@ -71,20 +99,7 @@ export function useZeroGPT() {
       config
     }));
 
-    // Initial check
-    checkProviders(config);
-  }, []);
-
-  const checkProviders = useCallback(async (config: ProviderConfig) => {
-    // Simulated health checks
-    setState(prev => ({
-      ...prev,
-      providersStatus: {
-        ollama: config.ollamaBaseUrl.includes('localhost') ? 'online' : 'offline',
-        lmstudio: config.lmstudioBaseUrl.includes('localhost') ? 'online' : 'offline',
-        huggingface: config.huggingfaceApiKey ? 'online' : 'offline',
-      }
-    }));
+    checkAllProviders(config);
   }, []);
 
   // Sync back to storage
@@ -122,10 +137,11 @@ export function useZeroGPT() {
   const updateConfig = useCallback((newConfig: Partial<ProviderConfig>) => {
     setState(prev => {
       const updated = { ...prev.config, ...newConfig };
-      checkProviders(updated);
+      // We don't auto-check all here to avoid excessive noise, 
+      // specific UI elements can trigger checks.
       return { ...prev, config: updated };
     });
-  }, [checkProviders]);
+  }, []);
 
   const toggleTool = useCallback((tool: string) => {
     setState(prev => ({
@@ -285,6 +301,7 @@ export function useZeroGPT() {
     createThread,
     setProvider,
     updateConfig,
+    testProvider: (p: Provider) => checkProviderStatus(p, state.config),
     toggleTool,
     setActiveThread: (id: string) => setState(prev => ({ ...prev, activeThreadId: id })),
     setSidebarOpen: (open: boolean) => setState(prev => ({ ...prev, isSidebarOpen: open })),

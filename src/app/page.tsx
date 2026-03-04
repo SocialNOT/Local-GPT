@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useZeroGPT } from '@/hooks/use-zerogpt';
@@ -26,6 +27,7 @@ export default function Home() {
     setActiveThread,
     setProvider,
     updateConfig,
+    testProvider,
     toggleTool,
     setSidebarOpen,
   } = useZeroGPT();
@@ -69,7 +71,13 @@ export default function Home() {
             </div>
           </div>
 
-          <OrbitalDock status={providersStatus} vram={vramUsage} />
+          <OrbitalDock 
+            status={providersStatus} 
+            vram={vramUsage} 
+            config={config}
+            onConfigChange={updateConfig}
+            onTestProvider={testProvider}
+          />
         </header>
 
         {/* The Loom - Focus Zone */}
