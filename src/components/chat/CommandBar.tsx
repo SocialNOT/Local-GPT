@@ -1,18 +1,23 @@
+
 "use client";
 
 import { useState } from 'react';
 import { Provider, ProviderConfig } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { Send, Cog, Layers, UserCircle, BrainCircuit, Mic2, Search, Check } from 'lucide-react';
+import { 
+  Send, Layers, UserCircle, BrainCircuit, Mic2, 
+  Search, Check, ChevronUp, ChevronDown, Zap, 
+  Settings2, Brain, Eye, Microscope, Mic, FileText, 
+  Terminal, LineChart, Signpost, Database, Activity, Sparkles 
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PERSONAS } from '@/lib/constants/personas';
 import { FRAMEWORKS } from '@/lib/constants/frameworks';
 import { LINGUISTICS } from '@/lib/constants/linguistics';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
+import { AVAILABLE_TOOLS } from '@/hooks/use-zerogpt';
 
 interface Props {
   onSend: (msg: string) => void;
@@ -27,10 +32,17 @@ interface Props {
   onModelChange: (model: string) => void;
 }
 
+const iconMap: Record<string, any> = {
+  Search, Brain, Eye, Microscope, Mic, FileText, 
+  Terminal, LineChart, Signpost, Database, Activity, Sparkles
+};
+
 export function CommandBar({ 
   onSend, 
   currentProvider, 
   onProviderChange, 
+  activeTools,
+  onToggleTool,
   config,
   onConfigChange,
   availableModels,
@@ -38,7 +50,8 @@ export function CommandBar({
   onModelChange
 }: Props) {
   const [input, setInput] = useState('');
-  const [search, setSearch] = useState('');
+  const [isStackOpen, setStackOpen] = useState(true);
+  const [activeTab, setActiveTab] = useState<'caps' | 'id' | 'arch' | 'logic'>('caps');
 
   const handleSend = () => {
     if (input.trim()) {
@@ -49,202 +62,213 @@ export function CommandBar({
 
   const activePersona = PERSONAS.find(p => p.id === config.activePersonaId);
   const activeFramework = FRAMEWORKS.find(f => f.id === config.activeFrameworkId);
+  const activeLogic = LINGUISTICS.find(l => config.activeLinguisticIds.includes(l.id));
 
   return (
-    <div className="w-full max-w-4xl relative flex items-center bg-card/90 backdrop-blur-xl border border-border/50 rounded-2xl p-1 md:p-1.5 shadow-2xl group pointer-events-auto mx-auto">
-      <div className="flex items-center gap-1">
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className="rounded-xl hover:bg-accent/10 hover:text-accent shrink-0">
-              <Layers className="w-5 h-5" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-48 bg-card border-border/50 shadow-2xl p-1" side="top" align="start">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block p-2">Node Selection</span>
-            <button onClick={() => onProviderChange('ollama')} className={cn("w-full flex items-center justify-between px-3 py-2 rounded-md text-xs", currentProvider === 'ollama' ? "bg-accent/10 text-accent font-bold" : "text-muted-foreground hover:bg-muted/50")}>
-              <span>Ollama</span>
-              {currentProvider === 'ollama' && <div className="w-1 h-1 rounded-full bg-accent shadow-[0_0_5px_hsl(var(--accent))]" />}
-            </button>
-            <button onClick={() => onProviderChange('lmstudio')} className={cn("w-full flex items-center justify-between px-3 py-2 rounded-md text-xs", currentProvider === 'lmstudio' ? "bg-accent/10 text-accent font-bold" : "text-muted-foreground hover:bg-muted/50")}>
-              <span>LM Studio</span>
-              {currentProvider === 'lmstudio' && <div className="w-1 h-1 rounded-full bg-accent shadow-[0_0_5px_hsl(var(--accent))]" />}
-            </button>
-            <button onClick={() => onProviderChange('huggingface')} className={cn("w-full flex items-center justify-between px-3 py-2 rounded-md text-xs", currentProvider === 'huggingface' ? "bg-accent/10 text-accent font-bold" : "text-muted-foreground hover:bg-muted/50")}>
-              <span>Cloud (HGF)</span>
-              {currentProvider === 'huggingface' && <div className="w-1 h-1 rounded-full bg-accent shadow-[0_0_5px_hsl(var(--accent))]" />}
-            </button>
-          </PopoverContent>
-        </Popover>
+    <div className="w-full max-w-5xl flex flex-col pointer-events-auto mx-auto relative group">
+      {/* Stack Toggle Trigger */}
+      <button 
+        onClick={() => setStackOpen(!isStackOpen)}
+        className="mx-auto mb-[-1px] px-4 py-0.5 bg-background border border-border border-b-0 rounded-t-lg text-muted-foreground hover:text-accent transition-colors z-10"
+      >
+        {isStackOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
+      </button>
 
-        <div className="hidden sm:block">
+      {/* Industrial Stack Console */}
+      <div className={cn(
+        "overflow-hidden transition-all duration-300 ease-in-out border border-border bg-background shadow-2xl",
+        isStackOpen ? "max-h-[400px] mb-0 rounded-t-lg" : "max-h-0 mb-[-1px]"
+      )}>
+        {/* Category Tabs */}
+        <div className="grid grid-cols-4 border-b border-border">
+          <StackTab 
+            id="caps" 
+            label="CAPS" 
+            sublabel={`${activeTools.length} ENABLED`} 
+            icon={<Zap className="w-3.5 h-3.5" />} 
+            isActive={activeTab === 'caps'} 
+            onClick={() => setActiveTab('caps')}
+          />
+          <StackTab 
+            id="id" 
+            label="ID" 
+            sublabel={activePersona?.name || 'NONE'} 
+            icon={<UserCircle className="w-3.5 h-3.5" />} 
+            isActive={activeTab === 'id'} 
+            onClick={() => setActiveTab('id')}
+          />
+          <StackTab 
+            id="arch" 
+            label="ARCH" 
+            sublabel={activeFramework?.name || 'NONE'} 
+            icon={<BrainCircuit className="w-3.5 h-3.5" />} 
+            isActive={activeTab === 'arch'} 
+            onClick={() => setActiveTab('arch')}
+          />
+          <StackTab 
+            id="logic" 
+            label="LOGIC" 
+            sublabel={activeLogic?.name || 'NONE'} 
+            icon={<Settings2 className="w-3.5 h-3.5" />} 
+            isActive={activeTab === 'logic'} 
+            onClick={() => setActiveTab('logic')}
+          />
+        </div>
+
+        {/* Console Content */}
+        <div className="p-4 bg-muted/5 min-h-[180px]">
+          {activeTab === 'caps' && (
+            <div className="grid grid-cols-3 sm:grid-cols-6 border border-foreground/20 rounded-sm">
+              {AVAILABLE_TOOLS.map((tool) => {
+                const Icon = iconMap[tool.icon] || Zap;
+                const isActive = activeTools.includes(tool.id);
+                return (
+                  <button
+                    key={tool.id}
+                    onClick={() => onToggleTool(tool.id)}
+                    className={cn(
+                      "flex flex-col items-center justify-center p-4 border-r border-b border-foreground/10 last:border-r-0 hover:bg-accent/5 transition-all group",
+                      isActive ? "bg-accent/10" : "opacity-60 grayscale hover:opacity-100 hover:grayscale-0"
+                    )}
+                  >
+                    <Icon className={cn("w-5 h-5 mb-2 transition-transform group-hover:scale-110", isActive ? "text-accent" : "text-muted-foreground")} />
+                    <span className={cn("text-[9px] font-bold tracking-widest uppercase", isActive ? "text-accent" : "text-muted-foreground")}>
+                      {tool.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {(activeTab === 'id' || activeTab === 'arch' || activeTab === 'logic') && (
+            <ScrollArea className="h-[180px] pr-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {activeTab === 'id' && PERSONAS.map(p => (
+                  <ConfigOption 
+                    key={p.id}
+                    title={p.name}
+                    description={p.description}
+                    isActive={config.activePersonaId === p.id}
+                    onClick={() => onConfigChange({ activePersonaId: p.id })}
+                  />
+                ))}
+                {activeTab === 'arch' && FRAMEWORKS.map(f => (
+                  <ConfigOption 
+                    key={f.id}
+                    title={f.name}
+                    description={f.description}
+                    isActive={config.activeFrameworkId === f.id}
+                    onClick={() => onConfigChange({ activeFrameworkId: f.id })}
+                  />
+                ))}
+                {activeTab === 'logic' && LINGUISTICS.map(l => (
+                  <ConfigOption 
+                    key={l.id}
+                    title={l.name}
+                    description={l.description}
+                    isActive={config.activeLinguisticIds.includes(l.id)}
+                    onClick={() => {
+                      const newIds = config.activeLinguisticIds.includes(l.id) 
+                        ? config.activeLinguisticIds.filter(id => id !== l.id)
+                        : [...config.activeLinguisticIds, l.id];
+                      onConfigChange({ activeLinguisticIds: newIds });
+                    }}
+                  />
+                ))}
+              </div>
+            </ScrollArea>
+          )}
+        </div>
+      </div>
+
+      {/* Main Input Row */}
+      <div className={cn(
+        "flex items-center bg-card border border-border p-1.5 shadow-2xl transition-all duration-300",
+        isStackOpen ? "rounded-b-2xl border-t-0" : "rounded-2xl"
+      )}>
+        <div className="flex items-center gap-1 pl-2">
+          <button onClick={() => onProviderChange(currentProvider === 'ollama' ? 'lmstudio' : 'ollama')} className="p-2 hover:bg-accent/10 rounded-lg text-accent transition-colors">
+            <Layers className="w-5 h-5" />
+          </button>
+          
+          <div className="hidden sm:block border-l border-border h-6 mx-2" />
+
           <Select value={selectedModel} onValueChange={onModelChange}>
-            <SelectTrigger className="w-[140px] h-9 bg-muted/30 border-none text-[10px] font-bold uppercase tracking-tighter">
+            <SelectTrigger className="w-[140px] h-9 border-none bg-transparent text-[10px] font-bold uppercase tracking-tighter hover:bg-accent/5">
               <SelectValue placeholder="Model" />
             </SelectTrigger>
-            <SelectContent className="bg-card border-border/50">
+            <SelectContent>
               {availableModels.map(m => (
                 <SelectItem key={m} value={m} className="text-[10px] uppercase">{m}</SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-      </div>
 
-      <input
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-        placeholder={`Stitch intent via ${selectedModel || 'active engine'}...`}
-        className="flex-1 bg-transparent border-none focus:ring-0 text-xs md:text-sm px-3 md:px-4 py-3 placeholder:text-muted-foreground/40 min-w-0"
-      />
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+          placeholder={`Initialize intent via ${selectedModel || 'active engine'}...`}
+          className="flex-1 bg-transparent border-none focus:ring-0 text-sm px-4 py-3 placeholder:text-muted-foreground/40"
+        />
 
-      <div className="flex items-center gap-1 pr-1">
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className="rounded-xl hover:bg-accent/10 hover:text-accent relative shrink-0">
-              <Cog className="w-5 h-5" />
-              <div className="absolute top-1 right-1 w-2 h-2 rounded-full border border-background bg-accent" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[calc(100vw-2rem)] sm:w-[450px] max-h-[80vh] sm:max-h-[600px] overflow-hidden bg-card border-border/50 shadow-2xl p-0" side="top" align="end" sideOffset={16}>
-            <Tabs defaultValue="persona" className="w-full flex flex-col h-full">
-              <TabsList className="grid w-full grid-cols-3 bg-muted/50 p-1 h-10 rounded-none border-b border-border/30">
-                <TabsTrigger value="persona" className="text-[10px] uppercase font-bold gap-2">
-                  <UserCircle className="w-3 h-3" /> Persona
-                </TabsTrigger>
-                <TabsTrigger value="framework" className="text-[10px] uppercase font-bold gap-2">
-                  <BrainCircuit className="w-3 h-3" /> Framework
-                </TabsTrigger>
-                <TabsTrigger value="linguistics" className="text-[10px] uppercase font-bold gap-2">
-                  <Mic2 className="w-3 h-3" /> Linguistics
-                </TabsTrigger>
-              </TabsList>
-
-              <div className="p-3 border-b border-border/30">
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-2.5 w-3 h-3 text-muted-foreground" />
-                  <input 
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search configurations..." 
-                    className="w-full bg-muted/30 border border-border/20 rounded-md py-1.5 pl-8 pr-3 text-[11px] focus:outline-none focus:border-accent/50"
-                  />
-                </div>
-              </div>
-
-              <div className="flex-1 overflow-hidden">
-                <TabsContent value="persona" className="m-0 h-[300px] sm:h-[400px]">
-                  <ScrollArea className="h-full">
-                    <div className="p-3 space-y-2">
-                      {PERSONAS.filter(p => p.name.toLowerCase().includes(search.toLowerCase()) || p.category.toLowerCase().includes(search.toLowerCase())).map(p => (
-                        <ConfigItem 
-                          key={p.id}
-                          title={p.name}
-                          subtitle={p.category}
-                          description={p.description}
-                          isActive={config.activePersonaId === p.id}
-                          onClick={() => onConfigChange({ activePersonaId: p.id })}
-                          badge={p.tags[0]}
-                        />
-                      ))}
-                    </div>
-                  </ScrollArea>
-                </TabsContent>
-
-                <TabsContent value="framework" className="m-0 h-[300px] sm:h-[400px]">
-                  <ScrollArea className="h-full">
-                    <div className="p-3 space-y-2">
-                      {FRAMEWORKS.filter(f => f.name.toLowerCase().includes(search.toLowerCase()) || f.category.toLowerCase().includes(search.toLowerCase())).map(f => (
-                        <ConfigItem 
-                          key={f.id}
-                          title={f.name}
-                          subtitle={f.category}
-                          description={f.description}
-                          isActive={config.activeFrameworkId === f.id}
-                          onClick={() => onConfigChange({ activeFrameworkId: f.id })}
-                          badge={f.complexity}
-                        />
-                      ))}
-                    </div>
-                  </ScrollArea>
-                </TabsContent>
-
-                <TabsContent value="linguistics" className="m-0 h-[300px] sm:h-[400px]">
-                  <ScrollArea className="h-full">
-                    <div className="p-3 space-y-2">
-                      {LINGUISTICS.filter(l => l.name.toLowerCase().includes(search.toLowerCase()) || l.category.toLowerCase().includes(search.toLowerCase())).map(l => (
-                        <ConfigItem 
-                          key={l.id}
-                          title={l.name}
-                          subtitle={l.category}
-                          description={l.description}
-                          isActive={config.activeLinguisticIds.includes(l.id)}
-                          onClick={() => {
-                            const newIds = config.activeLinguisticIds.includes(l.id) 
-                              ? config.activeLinguisticIds.filter(id => id !== l.id)
-                              : [...config.activeLinguisticIds, l.id];
-                            onConfigChange({ activeLinguisticIds: newIds });
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </ScrollArea>
-                </TabsContent>
-              </div>
-
-              <div className="p-4 bg-muted/20 border-t border-border/30 hidden sm:block">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Active Stack</span>
-                  <Badge variant="outline" className="text-[9px] border-accent/30 text-accent">{config.activeLinguisticIds.length} Constraints</Badge>
-                </div>
-                <div className="flex gap-2">
-                  <div className="flex-1 p-2 rounded-md bg-accent/5 border border-accent/20">
-                    <p className="text-[9px] font-bold text-accent uppercase tracking-tighter">Persona</p>
-                    <p className="text-[11px] font-medium text-foreground truncate">{activePersona?.name}</p>
-                  </div>
-                  <div className="flex-1 p-2 rounded-md bg-primary/5 border border-primary/20">
-                    <p className="text-[9px] font-bold text-primary uppercase tracking-tighter">Framework</p>
-                    <p className="text-[11px] font-medium text-foreground truncate">{activeFramework?.name}</p>
-                  </div>
-                </div>
-              </div>
-            </Tabs>
-          </PopoverContent>
-        </Popover>
-
-        <Button 
-          onClick={handleSend}
-          disabled={!input.trim()}
-          className="rounded-xl bg-primary hover:bg-primary/90 text-white w-9 md:w-10 h-9 md:h-10 p-0 shadow-lg shrink-0"
-        >
-          <Send className="w-4 h-4" />
-        </Button>
+        <div className="flex items-center gap-2 pr-1">
+          <Button 
+            onClick={handleSend}
+            disabled={!input.trim()}
+            className="rounded-xl bg-accent hover:bg-accent/90 text-accent-foreground w-10 h-10 p-0 shadow-lg shadow-accent/20 transition-all active:scale-95"
+          >
+            <Send className="w-4 h-4" />
+          </Button>
+        </div>
       </div>
     </div>
   );
 }
 
-function ConfigItem({ title, subtitle, description, isActive, onClick, badge }: any) {
+function StackTab({ label, sublabel, icon, isActive, onClick }: any) {
   return (
     <button 
       onClick={onClick}
       className={cn(
-        "w-full flex flex-col items-start p-3 rounded-lg border text-left transition-all group relative",
+        "flex flex-col items-center justify-center py-3 px-2 border-r border-border transition-all relative overflow-hidden",
+        isActive ? "bg-accent/5" : "hover:bg-accent/5 grayscale opacity-60"
+      )}
+    >
+      <div className={cn("flex items-center gap-2 mb-1", isActive ? "text-accent" : "text-foreground")}>
+        {icon}
+        <span className="text-[11px] font-black tracking-[0.2em]">{label}</span>
+      </div>
+      <span className={cn("text-[8px] font-bold tracking-widest uppercase truncate max-w-full px-2", isActive ? "text-accent/80" : "text-muted-foreground")}>
+        {sublabel}
+      </span>
+      {isActive && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent" />}
+    </button>
+  );
+}
+
+function ConfigOption({ title, description, isActive, onClick }: any) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "flex flex-col items-start p-3 rounded-sm border text-left transition-all group",
         isActive 
-          ? "bg-accent/10 border-accent/50 ring-1 ring-accent/30" 
+          ? "bg-accent/10 border-accent/50" 
           : "bg-muted/10 border-border/30 hover:bg-muted/30 hover:border-border/50"
       )}
     >
       <div className="flex items-center justify-between w-full mb-1">
-        <div className="flex items-center gap-2">
-          <span className={cn("text-xs font-bold", isActive ? "text-accent" : "text-foreground")}>{title}</span>
-          <span className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest">{subtitle}</span>
-        </div>
-        {isActive && <Check className="w-3.5 h-3.5 text-accent" />}
-        {!isActive && badge && <Badge variant="outline" className="text-[8px] h-4 py-0 uppercase text-muted-foreground/60">{badge}</Badge>}
+        <span className={cn("text-[10px] font-bold uppercase tracking-widest", isActive ? "text-accent" : "text-foreground")}>
+          {title}
+        </span>
+        {isActive && <Check className="w-3 h-3 text-accent" />}
       </div>
-      <p className="text-[10px] leading-relaxed text-muted-foreground line-clamp-2">{description}</p>
-      {isActive && <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1 w-1 h-8 bg-accent rounded-full" />}
+      <p className="text-[9px] leading-relaxed text-muted-foreground line-clamp-2 uppercase tracking-tighter italic">
+        {description}
+      </p>
     </button>
   );
 }

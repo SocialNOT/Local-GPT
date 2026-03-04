@@ -20,6 +20,21 @@ const DEFAULT_CONFIG: ProviderConfig = {
   activeLinguisticIds: ['tone-no-yapping'],
 };
 
+export const AVAILABLE_TOOLS = [
+  { id: 'ground', name: 'GROUND', icon: 'Search' },
+  { id: 'think', name: 'THINK', icon: 'Brain' },
+  { id: 'vision', name: 'VISION', icon: 'Eye' },
+  { id: 'research', name: 'RESEARCH', icon: 'Microscope' },
+  { id: 'voice', name: 'VOICE', icon: 'Mic' },
+  { id: 'math', name: 'MATH', icon: 'FileText' },
+  { id: 'code', name: 'CODE', icon: 'Terminal' },
+  { id: 'logic', name: 'LOGIC', icon: 'LineChart' },
+  { id: 'strategy', name: 'STRATEGY', icon: 'Signpost' },
+  { id: 'vault', name: 'VAULT', icon: 'Database' },
+  { id: 'abstract', name: 'ABSTRACT', icon: 'Activity' },
+  { id: 'novelty', name: 'NOVELTY', icon: 'Sparkles' },
+];
+
 export function useZeroGPT() {
   const [state, setState] = useState<AppState>({
     currentProvider: 'ollama',
@@ -28,7 +43,7 @@ export function useZeroGPT() {
       lmstudio: 'checking',
       huggingface: 'online',
     },
-    activeTools: ['web_search', 'file_reader'],
+    activeTools: ['ground', 'code'],
     threads: [],
     activeThreadId: null,
     isSidebarOpen: true,
@@ -211,6 +226,9 @@ export function useZeroGPT() {
       
       LINGUISTIC CONSTRAINTS:
       ${linguistics.map(l => `- ${l.name}: ${l.system_instruction}`).join('\n')}
+      
+      ACTIVE MODULES:
+      ${s.activeTools.join(', ')}
       
       ALWAYS enforce high-fidelity output according to the R.A.C.E model if applicable.
     `.trim();
