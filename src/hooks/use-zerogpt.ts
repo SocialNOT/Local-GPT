@@ -190,6 +190,94 @@ export function useZeroGPT() {
     return checkProviderStatus(p, stateRef.current.config);
   }, [checkProviderStatus]);
 
+  const executeRequest = useCallback(async (
+    systemPrompt: string, 
+    userContent: string, 
+    assistantMsgId: string, 
+    threadId: string,
+    model: string,
+    provider: Provider,
+    config: ProviderConfig
+  ) => {
+    try {
+      let fullResponse = '';
+      const updateUI = (chunk: string) => {
+        fullResponse += chunk;
+        setState(prev => ({
+          ...prev,
+          threads: prev.threads.map(t => t.id === threadId ? {
+            ...t,
+            messages: t.messages.map(m => m.id === assistantMsgId ? { ...m, content: fullResponse } : m)
+          } : t)
+        }));
+      };
+
+      if (provider === 'ollama') {
+        const response = await fetch(`${config.ollamaBaseUrl}/api/chat`, {
+          method: 'POST',
+          body: JSON.stringify({
+            model: model || 'llama3',
+            messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }],
+            stream: true,
+          }),
+        });
+        const reader = response.body?.getReader();
+        const decoder = new TextDecoder();
+        while (reader) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          decoder.decode(value).split('\n').filter(Boolean).forEach(line => {
+            try { if (JSON.parse(line).message?.content) updateUI(JSON.parse(line).message.content); } catch (e) {}
+          });
+        }
+      } else if (provider === 'lmstudio') {
+        const response = await fetch(`${config.lmstudioBaseUrl}/v1/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: model,
+            messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }],
+            stream: true,
+          }),
+        });
+        const reader = response.body?.getReader();
+        const decoder = new TextDecoder();
+        while (reader) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          decoder.decode(value).split('\n').filter(l => l.startsWith('data: ')).forEach(line => {
+            const dataStr = line.replace('data: ', '').trim();
+            if (dataStr === '[DONE]') return;
+            try { if (JSON.parse(dataStr).choices?.[0]?.delta?.content) updateUI(JSON.parse(dataStr).choices[0].delta.content); } catch (e) {}
+          });
+        }
+      } else {
+        const response = await fetch('/api/chat/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: userContent, systemInstructions: systemPrompt }),
+        });
+        const reader = response.body?.getReader();
+        const decoder = new TextDecoder();
+        while (reader) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          updateUI(decoder.decode(value));
+        }
+      }
+
+      setState(prev => ({
+        ...prev,
+        threads: prev.threads.map(t => t.id === threadId ? {
+          ...t,
+          messages: t.messages.map(m => m.id === assistantMsgId ? { ...m, isStreaming: false } : m)
+        } : t)
+      }));
+    } catch (err) {
+      updateUI(`ERROR: Connection lost to node. Check bridge status.`);
+    }
+  }, []);
+
   const sendMessage = useCallback(async (content: string) => {
     const s = stateRef.current;
     if (!s.activeThreadId || !content.trim()) return;
@@ -215,102 +303,67 @@ export function useZeroGPT() {
         : t)
     }));
 
-    // Construct Advanced System Prompt
     const persona = PERSONAS.find(p => p.id === s.config.activePersonaId) || PERSONAS[0];
     const framework = FRAMEWORKS.find(f => f.id === s.config.activeFrameworkId) || FRAMEWORKS[0];
     const linguistics = LINGUISTICS.filter(l => s.config.activeLinguisticIds.includes(l.id));
 
     const systemPrompt = `
       PRIMARY ROLE: ${persona.system_prompt}
-      REASONING FRAMEWORK: ${framework.content} (Apply this logic to your thinking process).
-      
+      REASONING FRAMEWORK: ${framework.content}
       LINGUISTIC CONSTRAINTS:
       ${linguistics.map(l => `- ${l.name}: ${l.system_instruction}`).join('\n')}
-      
-      ACTIVE MODULES:
-      ${s.activeTools.join(', ')}
-      
-      ALWAYS enforce high-fidelity output according to the R.A.C.E model if applicable.
+      ACTIVE MODULES: ${s.activeTools.join(', ')}
     `.trim();
 
-    try {
-      let fullResponse = '';
-      const updateUI = (chunk: string) => {
-        fullResponse += chunk;
-        setState(prev => ({
-          ...prev,
-          threads: prev.threads.map(t => t.id === prev.activeThreadId ? {
-            ...t,
-            messages: t.messages.map(m => m.id === assistantMsgId ? { ...m, content: fullResponse } : m)
-          } : t)
-        }));
-      };
+    await executeRequest(systemPrompt, content, assistantMsgId, s.activeThreadId, s.selectedModel, s.currentProvider, s.config);
+  }, [executeRequest]);
 
-      if (s.currentProvider === 'ollama') {
-        const response = await fetch(`${s.config.ollamaBaseUrl}/api/chat`, {
-          method: 'POST',
-          body: JSON.stringify({
-            model: s.selectedModel || 'llama3',
-            messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content }],
-            stream: true,
-          }),
-        });
-        const reader = response.body?.getReader();
-        const decoder = new TextDecoder();
-        while (reader) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          decoder.decode(value).split('\n').filter(Boolean).forEach(line => {
-            try { if (JSON.parse(line).message?.content) updateUI(JSON.parse(line).message.content); } catch (e) {}
-          });
-        }
-      } else if (s.currentProvider === 'lmstudio') {
-        const response = await fetch(`${s.config.lmstudioBaseUrl}/v1/chat/completions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: s.selectedModel,
-            messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content }],
-            stream: true,
-          }),
-        });
-        const reader = response.body?.getReader();
-        const decoder = new TextDecoder();
-        while (reader) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          decoder.decode(value).split('\n').filter(l => l.startsWith('data: ')).forEach(line => {
-            const dataStr = line.replace('data: ', '').trim();
-            if (dataStr === '[DONE]') return;
-            try { if (JSON.parse(dataStr).choices?.[0]?.delta?.content) updateUI(JSON.parse(dataStr).choices[0].delta.content); } catch (e) {}
-          });
-        }
-      } else {
-        const response = await fetch('/api/chat/stream', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: content, systemInstructions: systemPrompt }),
-        });
-        const reader = response.body?.getReader();
-        const decoder = new TextDecoder();
-        while (reader) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          updateUI(decoder.decode(value));
-        }
-      }
+  const regenerateMessage = useCallback(async (messageId: string) => {
+    const s = stateRef.current;
+    const thread = s.threads.find(t => t.id === s.activeThreadId);
+    if (!thread) return;
 
-      setState(prev => ({
-        ...prev,
-        threads: prev.threads.map(t => t.id === prev.activeThreadId ? {
-          ...t,
-          messages: t.messages.map(m => m.id === assistantMsgId ? { ...m, isStreaming: false } : m)
-        } : t)
-      }));
-    } catch (err) {
-      updateUI(`ERROR: Connection lost to node. Check bridge status.`);
-    }
-  }, []);
+    const msgIndex = thread.messages.findIndex(m => m.id === messageId);
+    if (msgIndex <= 0) return;
+
+    const userMsg = thread.messages[msgIndex - 1];
+    if (userMsg.role !== 'user') return;
+
+    // Reset the target message
+    setState(prev => ({
+      ...prev,
+      threads: prev.threads.map(t => t.id === s.activeThreadId ? {
+        ...t,
+        messages: t.messages.map(m => m.id === messageId ? { ...m, content: '', isStreaming: true } : m)
+      } : t)
+    }));
+
+    const persona = PERSONAS.find(p => p.id === s.config.activePersonaId) || PERSONAS[0];
+    const framework = FRAMEWORKS.find(f => f.id === s.config.activeFrameworkId) || FRAMEWORKS[0];
+    const systemPrompt = `Role: ${persona.system_prompt}\nFramework: ${framework.content}`;
+
+    await executeRequest(systemPrompt, userMsg.content, messageId, s.activeThreadId!, s.selectedModel, s.currentProvider, s.config);
+  }, [executeRequest]);
+
+  const translateMessage = useCallback(async (messageId: string, languageName: string) => {
+    const s = stateRef.current;
+    const thread = s.threads.find(t => t.id === s.activeThreadId);
+    const msg = thread?.messages.find(m => m.id === messageId);
+    if (!msg) return;
+
+    const originalContent = msg.content;
+    
+    setState(prev => ({
+      ...prev,
+      threads: prev.threads.map(t => t.id === s.activeThreadId ? {
+        ...t,
+        messages: t.messages.map(m => m.id === messageId ? { ...m, content: '', isStreaming: true } : m)
+      } : t)
+    }));
+
+    const systemPrompt = `Translate the provided text into ${languageName}. Preserve all technical formatting, code blocks, and markdown structure. Respond ONLY with the translation.`;
+    await executeRequest(systemPrompt, originalContent, messageId, s.activeThreadId!, s.selectedModel, s.currentProvider, s.config);
+  }, [executeRequest]);
 
   return {
     ...state,
@@ -324,5 +377,7 @@ export function useZeroGPT() {
     toggleTool,
     setSidebarOpen,
     setSelectedModel,
+    regenerateMessage,
+    translateMessage,
   };
 }
