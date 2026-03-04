@@ -1,11 +1,21 @@
 
 export type Provider = 'ollama' | 'lmstudio' | 'huggingface';
 
+export type PersonaType = 'standard' | 'expert' | 'creative' | 'simplifier' | 'coder';
+export type FrameworkType = 'direct' | 'step-by-step' | 'first-principles' | 'socratic';
+export type ToneType = 'professional' | 'casual' | 'clinical' | 'enthusiastic';
+export type LengthType = 'concise' | 'detailed' | 'bulleted';
+
 export interface ProviderConfig {
   ollamaBaseUrl: string;
   lmstudioBaseUrl: string;
   huggingfaceApiKey: string;
   huggingfaceModel: string;
+  // System Configuration
+  systemPersona: PersonaType;
+  systemFramework: FrameworkType;
+  linguisticTone: ToneType;
+  linguisticLength: LengthType;
 }
 
 export interface Message {

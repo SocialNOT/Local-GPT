@@ -5,10 +5,10 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
   try {
-    const { prompt } = await req.json();
+    const { prompt, systemInstructions } = await req.json();
 
     const { stream } = ai.generateStream({
-      prompt,
+      prompt: `System Instructions: ${systemInstructions}\n\nUser Prompt: ${prompt}`,
     });
 
     const responseStream = new ReadableStream({
