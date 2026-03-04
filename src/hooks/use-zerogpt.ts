@@ -3,7 +3,6 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState, Provider, Message, Thread, Artifact, ProviderConfig } from '@/lib/types';
-import { promptResponseGeneration } from '@/ai/flows/prompt-response-generation';
 
 const STORAGE_KEY = 'zerogpt_threads_v3';
 const CONFIG_KEY = 'zerogpt_config_v3';
@@ -37,7 +36,6 @@ export function useZeroGPT() {
   useEffect(() => { stateRef.current = state; }, [state]);
 
   const fetchModels = useCallback(async (provider: Provider, config: ProviderConfig) => {
-    // Use AbortController for timeouts to prevent hanging fetches
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 2000);
 
@@ -45,27 +43,14 @@ export function useZeroGPT() {
       let models: string[] = [];
       if (provider === 'ollama') {
         if (!config.ollamaBaseUrl) return [];
-        // Catch fetch error immediately to prevent bubble-up TypeErrors
-        const res = await fetch(`${config.ollamaBaseUrl}/api/tags`, { 
-          signal: controller.signal 
-        }).catch(() => null);
-        
-        if (!res || !res.ok) {
-          clearTimeout(timeoutId);
-          return [];
-        }
+        const res = await fetch(`${config.ollamaBaseUrl}/api/tags`, { signal: controller.signal }).catch(() => null);
+        if (!res || !res.ok) return [];
         const data = await res.json();
         models = data.models?.map((m: any) => m.name) || [];
       } else if (provider === 'lmstudio') {
         if (!config.lmstudioBaseUrl) return [];
-        const res = await fetch(`${config.lmstudioBaseUrl}/v1/models`, { 
-          signal: controller.signal 
-        }).catch(() => null);
-        
-        if (!res || !res.ok) {
-          clearTimeout(timeoutId);
-          return [];
-        }
+        const res = await fetch(`${config.lmstudioBaseUrl}/v1/models`, { signal: controller.signal }).catch(() => null);
+        if (!res || !res.ok) return [];
         const data = await res.json();
         models = data.data?.map((m: any) => m.id) || [];
       } else if (provider === 'huggingface') {
@@ -73,7 +58,6 @@ export function useZeroGPT() {
       }
 
       clearTimeout(timeoutId);
-      
       setState(prev => ({
         ...prev,
         availableModels: Array.from(new Set([...prev.availableModels, ...models])),
@@ -95,7 +79,6 @@ export function useZeroGPT() {
     try {
       const models = await fetchModels(provider, config);
       const isOnline = models.length > 0 || (provider === 'huggingface' && config.huggingfaceApiKey.length > 0);
-      
       setState(prev => ({
         ...prev,
         providersStatus: { ...prev.providersStatus, [provider]: isOnline ? 'online' : 'offline' }
@@ -120,16 +103,11 @@ export function useZeroGPT() {
   useEffect(() => {
     const savedThreads = localStorage.getItem(STORAGE_KEY);
     const savedConfig = localStorage.getItem(CONFIG_KEY);
-    
     let threads: Thread[] = [];
     let config = DEFAULT_CONFIG;
 
     if (savedThreads) {
-      try {
-        threads = JSON.parse(savedThreads);
-      } catch (e) {
-        threads = [];
-      }
+      try { threads = JSON.parse(savedThreads); } catch (e) { threads = []; }
     }
 
     if (threads.length === 0) {
@@ -139,7 +117,7 @@ export function useZeroGPT() {
         messages: [{
           id: 'welcome-msg',
           role: 'assistant',
-          content: '### ZeroGPT v1.0.5 // PROD\n\nReal-time provider bridge active. Local nodes detected. Please verify your endpoints in the Orbital Dock.',
+          content: '### ZeroGPT v1.0.5 // PROD\n\nReal-time provider bridge active. Local nodes detected.',
           timestamp: Date.now(),
         }],
         createdAt: Date.now(),
@@ -148,20 +126,10 @@ export function useZeroGPT() {
     }
 
     if (savedConfig) {
-      try {
-        config = { ...DEFAULT_CONFIG, ...JSON.parse(savedConfig) };
-      } catch (e) {
-        config = DEFAULT_CONFIG;
-      }
+      try { config = { ...DEFAULT_CONFIG, ...JSON.parse(savedConfig) }; } catch (e) { config = DEFAULT_CONFIG; }
     }
 
-    setState(prev => ({ 
-      ...prev, 
-      threads, 
-      activeThreadId: threads[0]?.id || null,
-      config
-    }));
-
+    setState(prev => ({ ...prev, threads, activeThreadId: threads[0]?.id || null, config }));
     checkAllProviders(config);
   }, [checkAllProviders]);
 
@@ -300,10 +268,11 @@ export function useZeroGPT() {
         const reader = response.body?.getReader();
         if (!reader) throw new Error("No reader");
 
+        const decoder = new TextDecoder();
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          const chunk = new TextDecoder().decode(value);
+          const chunk = decoder.decode(value);
           const lines = chunk.split('\n').filter(Boolean);
           for (const line of lines) {
             try {
@@ -326,10 +295,11 @@ export function useZeroGPT() {
         const reader = response.body?.getReader();
         if (!reader) throw new Error("No reader");
 
+        const decoder = new TextDecoder();
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          const chunk = new TextDecoder().decode(value);
+          const chunk = decoder.decode(value);
           const lines = chunk.split('\n').filter(l => l.startsWith('data: '));
           for (const line of lines) {
             const dataStr = line.replace('data: ', '').trim();
@@ -341,8 +311,23 @@ export function useZeroGPT() {
           }
         }
       } else {
-        const result = await promptResponseGeneration({ prompt: content });
-        updateUI(result.response);
+        // Cloud Provider (Hugging Face via Genkit Streaming Route)
+        const response = await fetch('/api/chat/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: content }),
+        });
+
+        const reader = response.body?.getReader();
+        if (!reader) throw new Error("No reader");
+
+        const decoder = new TextDecoder();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunk = decoder.decode(value);
+          updateUI(chunk);
+        }
       }
 
       setState(prev => ({
@@ -352,7 +337,7 @@ export function useZeroGPT() {
             ? {
                 ...t,
                 messages: t.messages.map(m =>
-                  m.id === assistantMsgId ? { ...m, isStreaming: false, content: fullResponse } : m
+                  m.id === assistantMsgId ? { ...m, isStreaming: false } : m
                 )
               }
             : t
@@ -369,7 +354,7 @@ export function useZeroGPT() {
                 messages: t.messages.map(m =>
                   m.id === assistantMsgId ? { 
                     ...m, 
-                    content: `ERROR: Failed to connect to ${currentState.currentProvider}. Ensure the service is running and OLLAMA_ORIGINS is configured.`, 
+                    content: `ERROR: Failed to connect to ${currentState.currentProvider}. Check endpoints in Orbital Dock.`, 
                     isStreaming: false 
                   } : m
                 )
