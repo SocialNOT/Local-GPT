@@ -1,21 +1,49 @@
 
 export type Provider = 'ollama' | 'lmstudio' | 'huggingface';
 
-export type PersonaType = 'standard' | 'expert' | 'creative' | 'simplifier' | 'coder';
-export type FrameworkType = 'direct' | 'step-by-step' | 'first-principles' | 'socratic';
-export type ToneType = 'professional' | 'casual' | 'clinical' | 'enthusiastic';
-export type LengthType = 'concise' | 'detailed' | 'bulleted';
+export interface Framework {
+  id: string;
+  name: string;
+  description: string;
+  category: 'Structural' | 'Reasoning' | 'Strategic' | 'Business' | 'Academic' | 'Creative' | 'Technical' | 'Ethical' | 'Linguistic' | 'Meta';
+  complexity: 'Beginner' | 'Intermediate' | 'Advanced';
+  tags: string[];
+  usecases: string[];
+  keypoints: string[];
+  content: string;
+}
+
+export interface LinguisticControl {
+  id: string;
+  name: string;
+  category: 'Tone' | 'Structure' | 'Vocabulary' | 'Logic' | 'Safety' | 'Perspective' | 'Format' | 'Interaction' | 'Temporal' | 'Language';
+  description: string;
+  system_instruction: string;
+  usecases: string[];
+  keypoints: string[];
+}
+
+export interface Persona {
+  id: string;
+  name: string;
+  category: 'Academic' | 'Corporate' | 'Creative' | 'Technical' | 'Historical' | 'Abstract' | 'Legal' | 'Education' | 'Medical' | 'Data';
+  description: string;
+  system_prompt: string;
+  tags: string[];
+  default_temp: number;
+  usecases: string[];
+  keypoints: string[];
+}
 
 export interface ProviderConfig {
   ollamaBaseUrl: string;
   lmstudioBaseUrl: string;
   huggingfaceApiKey: string;
   huggingfaceModel: string;
-  // System Configuration
-  systemPersona: PersonaType;
-  systemFramework: FrameworkType;
-  linguisticTone: ToneType;
-  linguisticLength: LengthType;
+  // System Configuration (IDs)
+  activePersonaId: string;
+  activeFrameworkId: string;
+  activeLinguisticIds: string[];
 }
 
 export interface Message {
@@ -27,6 +55,10 @@ export interface Message {
   toolsUsed?: string[];
   isStreaming?: boolean;
   summarizedContext?: string;
+  configAtTime?: {
+    persona: string;
+    framework: string;
+  };
 }
 
 export interface Artifact {

@@ -2,14 +2,18 @@
 "use client";
 
 import { useState } from 'react';
-import { Provider, ProviderConfig, PersonaType, FrameworkType, ToneType, LengthType } from '@/lib/types';
+import { Provider, ProviderConfig } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { Send, Zap, Cog, Layers, Globe, FileCode, UserCheck, ShieldCheck, AlignLeft, Info } from 'lucide-react';
+import { Send, Cog, Layers, UserCircle, BrainCircuit, Mic2, Search, Check, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PERSONAS } from '@/lib/constants/personas';
+import { FRAMEWORKS } from '@/lib/constants/frameworks';
+import { LINGUISTICS } from '@/lib/constants/linguistics';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
 
 interface Props {
   onSend: (msg: string) => void;
@@ -37,6 +41,7 @@ export function CommandBar({
   onModelChange
 }: Props) {
   const [input, setInput] = useState('');
+  const [search, setSearch] = useState('');
 
   const handleSend = () => {
     if (input.trim()) {
@@ -44,6 +49,9 @@ export function CommandBar({
       setInput('');
     }
   };
+
+  const activePersona = PERSONAS.find(p => p.id === config.activePersonaId);
+  const activeFramework = FRAMEWORKS.find(f => f.id === config.activeFrameworkId);
 
   return (
     <div className="fixed bottom-8 left-1/2 -translate-x-1/2 w-full max-w-4xl px-4 z-40">
@@ -57,9 +65,18 @@ export function CommandBar({
             </PopoverTrigger>
             <PopoverContent className="w-48 bg-card border-border/50 shadow-2xl p-1" side="top" align="start">
               <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block p-2">Node Selection</span>
-              <ProviderItem active={currentProvider === 'ollama'} label="Ollama" onClick={() => onProviderChange('ollama')} />
-              <ProviderItem active={currentProvider === 'lmstudio'} label="LM Studio" onClick={() => onProviderChange('lmstudio')} />
-              <ProviderItem active={currentProvider === 'huggingface'} label="Cloud (HGF)" onClick={() => onProviderChange('huggingface')} />
+              <button onClick={() => onProviderChange('ollama')} className={cn("w-full flex items-center justify-between px-3 py-2 rounded-md text-xs", currentProvider === 'ollama' ? "bg-accent/10 text-accent font-bold" : "text-muted-foreground hover:bg-muted/50")}>
+                <span>Ollama</span>
+                {currentProvider === 'ollama' && <div className="w-1 h-1 rounded-full bg-accent shadow-[0_0_5px_hsl(var(--accent))]" />}
+              </button>
+              <button onClick={() => onProviderChange('lmstudio')} className={cn("w-full flex items-center justify-between px-3 py-2 rounded-md text-xs", currentProvider === 'lmstudio' ? "bg-accent/10 text-accent font-bold" : "text-muted-foreground hover:bg-muted/50")}>
+                <span>LM Studio</span>
+                {currentProvider === 'lmstudio' && <div className="w-1 h-1 rounded-full bg-accent shadow-[0_0_5px_hsl(var(--accent))]" />}
+              </button>
+              <button onClick={() => onProviderChange('huggingface')} className={cn("w-full flex items-center justify-between px-3 py-2 rounded-md text-xs", currentProvider === 'huggingface' ? "bg-accent/10 text-accent font-bold" : "text-muted-foreground hover:bg-muted/50")}>
+                <span>Cloud (HGF)</span>
+                {currentProvider === 'huggingface' && <div className="w-1 h-1 rounded-full bg-accent shadow-[0_0_5px_hsl(var(--accent))]" />}
+              </button>
             </PopoverContent>
           </Popover>
 
@@ -88,87 +105,111 @@ export function CommandBar({
             <PopoverTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-xl hover:bg-accent/10 hover:text-accent relative">
                 <Cog className="w-5 h-5" />
-                {config.systemPersona !== 'standard' && <div className="absolute top-2 right-2 w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />}
+                <div className="absolute top-1 right-1 w-2 h-2 rounded-full border border-background bg-accent" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-[320px] bg-card border-border/50 shadow-2xl" side="top" align="end">
-              <Tabs defaultValue="persona" className="w-full">
-                <TabsList className="grid w-full grid-cols-2 bg-muted/50 p-1 mb-4 h-8">
-                  <TabsTrigger value="persona" className="text-[10px] uppercase font-bold">Model Engine</TabsTrigger>
-                  <TabsTrigger value="linguistics" className="text-[10px] uppercase font-bold">Linguistics</TabsTrigger>
+            <PopoverContent className="w-[450px] max-h-[600px] overflow-hidden bg-card border-border/50 shadow-2xl p-0" side="top" align="end">
+              <Tabs defaultValue="persona" className="w-full flex flex-col h-full">
+                <TabsList className="grid w-full grid-cols-3 bg-muted/50 p-1 h-10 rounded-none border-b border-border/30">
+                  <TabsTrigger value="persona" className="text-[10px] uppercase font-bold gap-2">
+                    <UserCircle className="w-3 h-3" /> Persona
+                  </TabsTrigger>
+                  <TabsTrigger value="framework" className="text-[10px] uppercase font-bold gap-2">
+                    <BrainCircuit className="w-3 h-3" /> Framework
+                  </TabsTrigger>
+                  <TabsTrigger value="linguistics" className="text-[10px] uppercase font-bold gap-2">
+                    <Mic2 className="w-3 h-3" /> Linguistics
+                  </TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="persona" className="space-y-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1">
-                      <UserCheck className="w-3 h-3" /> System Persona
-                    </Label>
-                    <Select value={config.systemPersona} onValueChange={(v) => onConfigChange({ systemPersona: v as PersonaType })}>
-                      <SelectTrigger className="h-8 text-[11px] uppercase bg-muted/30 border-none">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-card">
-                        <SelectItem value="standard">Standard Assistant</SelectItem>
-                        <SelectItem value="expert">Expert Specialist</SelectItem>
-                        <SelectItem value="creative">Creative Thinker</SelectItem>
-                        <SelectItem value="simplifier">ELI5 Simplifier</SelectItem>
-                        <SelectItem value="coder">Elite Architect</SelectItem>
-                      </SelectContent>
-                    </Select>
+                <div className="p-3 border-b border-border/30">
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-2.5 w-3 h-3 text-muted-foreground" />
+                    <input 
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search configurations..." 
+                      className="w-full bg-muted/30 border border-border/20 rounded-md py-1.5 pl-8 pr-3 text-[11px] focus:outline-none focus:border-accent/50"
+                    />
                   </div>
+                </div>
 
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1">
-                      <Zap className="w-3 h-3" /> Reasoning Framework
-                    </Label>
-                    <Select value={config.systemFramework} onValueChange={(v) => onConfigChange({ systemFramework: v as FrameworkType })}>
-                      <SelectTrigger className="h-8 text-[11px] uppercase bg-muted/30 border-none">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-card">
-                        <SelectItem value="direct">Direct Output</SelectItem>
-                        <SelectItem value="step-by-step">Step-by-Step reasoning</SelectItem>
-                        <SelectItem value="first-principles">First Principles Analysis</SelectItem>
-                        <SelectItem value="socratic">Socratic Guidance</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </TabsContent>
+                <div className="flex-1 overflow-hidden">
+                  <TabsContent value="persona" className="m-0 h-[400px]">
+                    <ScrollArea className="h-full">
+                      <div className="p-3 space-y-2">
+                        {PERSONAS.filter(p => p.name.toLowerCase().includes(search.toLowerCase()) || p.category.toLowerCase().includes(search.toLowerCase())).map(p => (
+                          <ConfigItem 
+                            key={p.id}
+                            title={p.name}
+                            subtitle={p.category}
+                            description={p.description}
+                            isActive={config.activePersonaId === p.id}
+                            onClick={() => onConfigChange({ activePersonaId: p.id })}
+                            badge={p.tags[0]}
+                          />
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </TabsContent>
 
-                <TabsContent value="linguistics" className="space-y-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1">
-                      <AlignLeft className="w-3 h-3" /> Response Tone
-                    </Label>
-                    <Select value={config.linguisticTone} onValueChange={(v) => onConfigChange({ linguisticTone: v as ToneType })}>
-                      <SelectTrigger className="h-8 text-[11px] uppercase bg-muted/30 border-none">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-card">
-                        <SelectItem value="professional">Professional Node</SelectItem>
-                        <SelectItem value="casual">Casual Bridge</SelectItem>
-                        <SelectItem value="clinical">Clinical Logic</SelectItem>
-                        <SelectItem value="enthusiastic">High Energy</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  <TabsContent value="framework" className="m-0 h-[400px]">
+                    <ScrollArea className="h-full">
+                      <div className="p-3 space-y-2">
+                        {FRAMEWORKS.filter(f => f.name.toLowerCase().includes(search.toLowerCase()) || f.category.toLowerCase().includes(search.toLowerCase())).map(f => (
+                          <ConfigItem 
+                            key={f.id}
+                            title={f.name}
+                            subtitle={f.category}
+                            description={f.description}
+                            isActive={config.activeFrameworkId === f.id}
+                            onClick={() => onConfigChange({ activeFrameworkId: f.id })}
+                            badge={f.complexity}
+                          />
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </TabsContent>
 
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1">
-                      <Info className="w-3 h-3" /> Structure Type
-                    </Label>
-                    <Select value={config.linguisticLength} onValueChange={(v) => onConfigChange({ linguisticLength: v as LengthType })}>
-                      <SelectTrigger className="h-8 text-[11px] uppercase bg-muted/30 border-none">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-card">
-                        <SelectItem value="concise">Concise Byte</SelectItem>
-                        <SelectItem value="detailed">Detailed Matrix</SelectItem>
-                        <SelectItem value="bulleted">Atomic Bullets</SelectItem>
-                      </SelectContent>
-                    </Select>
+                  <TabsContent value="linguistics" className="m-0 h-[400px]">
+                    <ScrollArea className="h-full">
+                      <div className="p-3 space-y-2">
+                        {LINGUISTICS.filter(l => l.name.toLowerCase().includes(search.toLowerCase()) || l.category.toLowerCase().includes(search.toLowerCase())).map(l => (
+                          <ConfigItem 
+                            key={l.id}
+                            title={l.name}
+                            subtitle={l.category}
+                            description={l.description}
+                            isActive={config.activeLinguisticIds.includes(l.id)}
+                            onClick={() => {
+                              const newIds = config.activeLinguisticIds.includes(l.id) 
+                                ? config.activeLinguisticIds.filter(id => id !== l.id)
+                                : [...config.activeLinguisticIds, l.id];
+                              onConfigChange({ activeLinguisticIds: newIds });
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </TabsContent>
+                </div>
+
+                <div className="p-4 bg-muted/20 border-t border-border/30">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Active Stack</span>
+                    <Badge variant="outline" className="text-[9px] border-accent/30 text-accent">{config.activeLinguisticIds.length} Constraints</Badge>
                   </div>
-                </TabsContent>
+                  <div className="flex gap-2">
+                    <div className="flex-1 p-2 rounded-md bg-accent/5 border border-accent/20">
+                      <p className="text-[9px] font-bold text-accent uppercase tracking-tighter">Persona</p>
+                      <p className="text-[11px] font-medium text-white truncate">{activePersona?.name}</p>
+                    </div>
+                    <div className="flex-1 p-2 rounded-md bg-primary/5 border border-primary/20">
+                      <p className="text-[9px] font-bold text-primary uppercase tracking-tighter">Framework</p>
+                      <p className="text-[11px] font-medium text-white truncate">{activeFramework?.name}</p>
+                    </div>
+                  </div>
+                </div>
               </Tabs>
             </PopoverContent>
           </Popover>
@@ -186,11 +227,27 @@ export function CommandBar({
   );
 }
 
-function ProviderItem({ active, label, onClick }: { active: boolean, label: string, onClick: () => void }) {
+function ConfigItem({ title, subtitle, description, isActive, onClick, badge }: any) {
   return (
-    <button onClick={onClick} className={cn("w-full flex items-center justify-between px-3 py-2 rounded-md text-xs transition-colors", active ? "bg-accent/10 text-accent font-bold" : "text-muted-foreground hover:bg-muted/50")}>
-      <span>{label}</span>
-      {active && <div className="w-1 h-1 rounded-full bg-accent shadow-[0_0_5px_hsl(var(--accent))]" />}
+    <button 
+      onClick={onClick}
+      className={cn(
+        "w-full flex flex-col items-start p-3 rounded-lg border text-left transition-all group relative",
+        isActive 
+          ? "bg-accent/10 border-accent/50 ring-1 ring-accent/30" 
+          : "bg-muted/10 border-border/30 hover:bg-muted/30 hover:border-border/50"
+      )}
+    >
+      <div className="flex items-center justify-between w-full mb-1">
+        <div className="flex items-center gap-2">
+          <span className={cn("text-xs font-bold", isActive ? "text-accent" : "text-foreground")}>{title}</span>
+          <span className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest">{subtitle}</span>
+        </div>
+        {isActive && <Check className="w-3.5 h-3.5 text-accent" />}
+        {!isActive && badge && <Badge variant="outline" className="text-[8px] h-4 py-0 uppercase text-muted-foreground/60">{badge}</Badge>}
+      </div>
+      <p className="text-[10px] leading-relaxed text-muted-foreground line-clamp-2">{description}</p>
+      {isActive && <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1 w-1 h-8 bg-accent rounded-full" />}
     </button>
   );
 }
