@@ -1,5 +1,12 @@
 export type Provider = 'ollama' | 'lmstudio' | 'huggingface';
 
+export interface ProviderConfig {
+  ollamaBaseUrl: string;
+  lmstudioBaseUrl: string;
+  huggingfaceApiKey: string;
+  huggingfaceModel: string;
+}
+
 export interface Message {
   id: string;
   role: 'user' | 'assistant';
@@ -33,4 +40,5 @@ export interface AppState {
   activeThreadId: string | null;
   isSidebarOpen: boolean;
   vramUsage: number; // 0 to 100 percentage
+  config: ProviderConfig;
 }

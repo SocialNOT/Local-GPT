@@ -1,11 +1,19 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { AppState, Provider, Message, Thread, Artifact } from '@/lib/types';
+import { AppState, Provider, Message, Thread, Artifact, ProviderConfig } from '@/lib/types';
 import { promptResponseGeneration } from '@/ai/flows/prompt-response-generation';
 import { smartToolExecution } from '@/ai/flows/smart-tool-execution';
 
 const STORAGE_KEY = 'zerogpt_threads';
+const CONFIG_KEY = 'zerogpt_config';
+
+const DEFAULT_CONFIG: ProviderConfig = {
+  ollamaBaseUrl: 'http://localhost:11434',
+  lmstudioBaseUrl: 'http://localhost:1234',
+  huggingfaceApiKey: '',
+  huggingfaceModel: 'meta-llama/Llama-3.2-3B-Instruct',
+};
 
 export function useZeroGPT() {
   const [state, setState] = useState<AppState>({
@@ -20,16 +28,21 @@ export function useZeroGPT() {
     activeThreadId: null,
     isSidebarOpen: true,
     vramUsage: 42,
+    config: DEFAULT_CONFIG,
   });
 
-  // Load from IndexedDB/LocalStorage (Simulation)
+  // Load from LocalStorage
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      setState(prev => ({ ...prev, threads: parsed, activeThreadId: parsed[0]?.id || null }));
+    const savedThreads = localStorage.getItem(STORAGE_KEY);
+    const savedConfig = localStorage.getItem(CONFIG_KEY);
+    
+    let threads = [];
+    let config = DEFAULT_CONFIG;
+
+    if (savedThreads) {
+      threads = JSON.parse(savedThreads);
     } else {
-      const initialThread: Thread = {
+      threads = [{
         id: 'welcome',
         title: 'New Stitch',
         messages: [{
@@ -40,29 +53,44 @@ export function useZeroGPT() {
         }],
         createdAt: Date.now(),
         updatedAt: Date.now(),
-      };
-      setState(prev => ({ ...prev, threads: [initialThread], activeThreadId: 'welcome' }));
+      }];
     }
 
-    // Ping providers simulation
-    const timer = setTimeout(() => {
-      setState(prev => ({
-        ...prev,
-        providersStatus: {
-          ollama: 'online',
-          lmstudio: 'offline',
-          huggingface: 'online',
-        }
-      }));
-    }, 1500);
+    if (savedConfig) {
+      config = { ...DEFAULT_CONFIG, ...JSON.parse(savedConfig) };
+    }
 
-    return () => clearTimeout(timer);
+    setState(prev => ({ 
+      ...prev, 
+      threads, 
+      activeThreadId: threads[0]?.id || null,
+      config
+    }));
+
+    // Initial check
+    checkProviders(config);
+  }, []);
+
+  const checkProviders = useCallback(async (config: ProviderConfig) => {
+    // Simulated health checks based on config
+    setState(prev => ({
+      ...prev,
+      providersStatus: {
+        ollama: config.ollamaBaseUrl.includes('localhost') ? 'online' : 'offline',
+        lmstudio: config.lmstudioBaseUrl.includes('localhost') ? 'online' : 'offline',
+        huggingface: config.huggingfaceApiKey ? 'online' : 'offline',
+      }
+    }));
   }, []);
 
   // Sync back to storage
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state.threads));
   }, [state.threads]);
+
+  useEffect(() => {
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(state.config));
+  }, [state.config]);
 
   const activeThread = state.threads.find(t => t.id === state.activeThreadId);
 
@@ -85,6 +113,14 @@ export function useZeroGPT() {
     setState(prev => ({ ...prev, currentProvider: p }));
   }, []);
 
+  const updateConfig = useCallback((newConfig: Partial<ProviderConfig>) => {
+    setState(prev => {
+      const updated = { ...prev.config, ...newConfig };
+      checkProviders(updated);
+      return { ...prev, config: updated };
+    });
+  }, [checkProviders]);
+
   const toggleTool = useCallback((tool: string) => {
     setState(prev => ({
       ...prev,
@@ -104,7 +140,6 @@ export function useZeroGPT() {
       timestamp: Date.now(),
     };
 
-    // Update state with user message
     setState(prev => ({
       ...prev,
       threads: prev.threads.map(t =>
@@ -114,7 +149,6 @@ export function useZeroGPT() {
       )
     }));
 
-    // Simulated streaming response
     const assistantMsgId = crypto.randomUUID();
     const assistantMsg: Message = {
       id: assistantMsgId,
@@ -134,7 +168,6 @@ export function useZeroGPT() {
     }));
 
     try {
-      // Logic for tool detection (simulation of MCP Interceptor)
       const needsTools = content.toLowerCase().includes('weather') || content.toLowerCase().includes('log');
       
       let finalResponse = '';
@@ -156,7 +189,6 @@ export function useZeroGPT() {
         finalResponse = result.response;
       }
 
-      // Simulate token rendering
       const words = finalResponse.split(' ');
       let currentContent = '';
       for (let i = 0; i < words.length; i++) {
@@ -177,7 +209,6 @@ export function useZeroGPT() {
         await new Promise(r => setTimeout(r, 40));
       }
 
-      // Final update
       setState(prev => ({
         ...prev,
         threads: prev.threads.map(t =>
@@ -200,7 +231,6 @@ export function useZeroGPT() {
 
     } catch (err) {
       console.error(err);
-      // Error handling
     }
   }, [state.activeThreadId]);
 
@@ -210,6 +240,7 @@ export function useZeroGPT() {
     sendMessage,
     createThread,
     setProvider,
+    updateConfig,
     toggleTool,
     setActiveThread: (id: string) => setState(prev => ({ ...prev, activeThreadId: id })),
     setSidebarOpen: (open: boolean) => setState(prev => ({ ...prev, isSidebarOpen: open })),

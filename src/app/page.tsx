@@ -20,10 +20,12 @@ export default function Home() {
     activeTools,
     isSidebarOpen,
     vramUsage,
+    config,
     sendMessage,
     createThread,
     setActiveThread,
     setProvider,
+    updateConfig,
     toggleTool,
     setSidebarOpen,
   } = useZeroGPT();
@@ -104,6 +106,8 @@ export default function Home() {
           onProviderChange={setProvider}
           activeTools={activeTools}
           onToggleTool={toggleTool}
+          config={config}
+          onConfigChange={updateConfig}
         />
       </main>
     </div>
