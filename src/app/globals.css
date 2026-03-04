@@ -4,9 +4,9 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
+    --background: 210 20% 98%;
     --foreground: 210 11% 10%;
-    --card: 0 0% 98%;
+    --card: 0 0% 100%;
     --card-foreground: 210 11% 10%;
     --popover: 0 0% 100%;
     --popover-foreground: 210 11% 10%;
@@ -14,23 +14,23 @@
     --primary-foreground: 0 0% 100%;
     --secondary: 210 11% 96%;
     --secondary-foreground: 210 11% 10%;
-    --muted: 210 11% 96%;
+    --muted: 210 11% 92%;
     --muted-foreground: 210 5% 45%;
-    --accent: 222 70% 50%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 191 88% 50%;
+    --accent-foreground: 210 11% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 210 11% 90%;
-    --input: 210 11% 90%;
+    --border: 210 11% 88%;
+    --input: 210 11% 88%;
     --ring: 222 70% 50%;
-    --radius: 0.5rem;
-    --sidebar-background: 210 11% 98%;
-    --sidebar-foreground: 210 11% 20%;
+    --radius: 0.75rem;
+    --sidebar-background: 210 15% 95%;
+    --sidebar-foreground: 210 11% 25%;
     --sidebar-primary: 222 70% 50%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 210 11% 94%;
+    --sidebar-accent: 210 11% 90%;
     --sidebar-accent-foreground: 222 70% 50%;
-    --sidebar-border: 210 11% 90%;
+    --sidebar-border: 210 11% 85%;
     --sidebar-ring: 222 70% 50%;
   }
 
@@ -70,7 +70,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-body antialiased selection:bg-accent/30 selection:text-white;
+    @apply bg-background text-foreground font-body antialiased selection:bg-accent/30 selection:text-foreground;
   }
 }
 

@@ -45,7 +45,7 @@ export default function Home() {
   }, [activeThread?.messages]);
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden selection:bg-accent/30 selection:text-white">
+    <div className="flex h-screen bg-background overflow-hidden selection:bg-accent/30 selection:text-foreground">
       <Sidebar 
         threads={threads}
         activeId={activeThreadId}
@@ -119,19 +119,22 @@ export default function Home() {
           <div className="absolute bottom-0 left-0 right-0 h-32 md:h-48 bg-gradient-to-t from-background via-background/80 to-transparent pointer-events-none z-10" />
         </div>
 
-        <div className="px-4 md:px-0">
-          <CommandBar 
-            onSend={sendMessage}
-            currentProvider={currentProvider}
-            onProviderChange={setProvider}
-            activeTools={activeTools}
-            onToggleTool={toggleTool}
-            config={config}
-            onConfigChange={updateConfig}
-            availableModels={availableModels}
-            selectedModel={selectedModel}
-            onModelChange={setSelectedModel}
-          />
+        {/* Improved Fixed Positioning for Command Bar to avoid Sidebar Occlusion */}
+        <div className={`fixed bottom-0 left-0 right-0 transition-all duration-300 z-40 pointer-events-none ${isSidebarOpen && !isMobile ? 'md:pl-64' : 'pl-0'}`}>
+          <div className="px-4 pb-4 md:pb-8 flex justify-center">
+            <CommandBar 
+              onSend={sendMessage}
+              currentProvider={currentProvider}
+              onProviderChange={setProvider}
+              activeTools={activeTools}
+              onToggleTool={toggleTool}
+              config={config}
+              onConfigChange={updateConfig}
+              availableModels={availableModels}
+              selectedModel={selectedModel}
+              onModelChange={setSelectedModel}
+            />
+          </div>
         </div>
       </main>
     </div>
