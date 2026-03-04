@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Provider, ProviderConfig } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { 
@@ -16,7 +16,6 @@ import { PERSONAS } from '@/lib/constants/personas';
 import { FRAMEWORKS } from '@/lib/constants/frameworks';
 import { LINGUISTICS } from '@/lib/constants/linguistics';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Badge } from '@/components/ui/badge';
 import { AVAILABLE_TOOLS } from '@/hooks/use-zerogpt';
 
 interface Props {
@@ -52,6 +51,12 @@ export function CommandBar({
   const [input, setInput] = useState('');
   const [isStackOpen, setStackOpen] = useState(true);
   const [activeTab, setActiveTab] = useState<'caps' | 'id' | 'arch' | 'logic'>('caps');
+  const [selectedSubCategory, setSelectedSubCategory] = useState<string | null>(null);
+
+  // Grouping logic
+  const personaCategories = useMemo(() => Array.from(new Set(PERSONAS.map(p => p.category))), []);
+  const frameworkCategories = useMemo(() => Array.from(new Set(FRAMEWORKS.map(f => f.category))), []);
+  const linguisticCategories = useMemo(() => Array.from(new Set(LINGUISTICS.map(l => l.category))), []);
 
   const handleSend = () => {
     if (input.trim()) {
@@ -63,6 +68,12 @@ export function CommandBar({
   const activePersona = PERSONAS.find(p => p.id === config.activePersonaId);
   const activeFramework = FRAMEWORKS.find(f => f.id === config.activeFrameworkId);
   const activeLogic = LINGUISTICS.find(l => config.activeLinguisticIds.includes(l.id));
+
+  // Reset sub-category when tab changes
+  const handleTabChange = (tab: 'caps' | 'id' | 'arch' | 'logic') => {
+    setActiveTab(tab);
+    setSelectedSubCategory(null);
+  };
 
   return (
     <div className="w-full max-w-5xl flex flex-col pointer-events-auto mx-auto relative group">
@@ -77,7 +88,7 @@ export function CommandBar({
       {/* Industrial Stack Console */}
       <div className={cn(
         "overflow-hidden transition-all duration-300 ease-in-out border border-border bg-background shadow-2xl",
-        isStackOpen ? "max-h-[400px] mb-0 rounded-t-lg" : "max-h-0 mb-[-1px]"
+        isStackOpen ? "max-h-[450px] mb-0 rounded-t-lg" : "max-h-0 mb-[-1px]"
       )}>
         {/* Category Tabs */}
         <div className="grid grid-cols-4 border-b border-border">
@@ -87,7 +98,7 @@ export function CommandBar({
             sublabel={`${activeTools.length} ENABLED`} 
             icon={<Zap className="w-3.5 h-3.5" />} 
             isActive={activeTab === 'caps'} 
-            onClick={() => setActiveTab('caps')}
+            onClick={() => handleTabChange('caps')}
           />
           <StackTab 
             id="id" 
@@ -95,7 +106,7 @@ export function CommandBar({
             sublabel={activePersona?.name || 'NONE'} 
             icon={<UserCircle className="w-3.5 h-3.5" />} 
             isActive={activeTab === 'id'} 
-            onClick={() => setActiveTab('id')}
+            onClick={() => handleTabChange('id')}
           />
           <StackTab 
             id="arch" 
@@ -103,7 +114,7 @@ export function CommandBar({
             sublabel={activeFramework?.name || 'NONE'} 
             icon={<BrainCircuit className="w-3.5 h-3.5" />} 
             isActive={activeTab === 'arch'} 
-            onClick={() => setActiveTab('arch')}
+            onClick={() => handleTabChange('arch')}
           />
           <StackTab 
             id="logic" 
@@ -111,74 +122,99 @@ export function CommandBar({
             sublabel={activeLogic?.name || 'NONE'} 
             icon={<Settings2 className="w-3.5 h-3.5" />} 
             isActive={activeTab === 'logic'} 
-            onClick={() => setActiveTab('logic')}
+            onClick={() => handleTabChange('logic')}
           />
         </div>
 
-        {/* Console Content */}
-        <div className="p-4 bg-muted/5 min-h-[180px]">
-          {activeTab === 'caps' && (
-            <div className="grid grid-cols-3 sm:grid-cols-6 border border-foreground/20 rounded-sm">
-              {AVAILABLE_TOOLS.map((tool) => {
-                const Icon = iconMap[tool.icon] || Zap;
-                const isActive = activeTools.includes(tool.id);
-                return (
+        {/* Console Content with Sub-Categories */}
+        <div className="flex bg-muted/5 min-h-[220px]">
+          {/* Sub-Category Sidebar (for ID, ARCH, LOGIC) */}
+          {activeTab !== 'caps' && (
+            <div className="w-32 border-r border-border/50 flex flex-col bg-muted/10">
+              <ScrollArea className="flex-1">
+                {(activeTab === 'id' ? personaCategories : activeTab === 'arch' ? frameworkCategories : linguisticCategories).map(cat => (
                   <button
-                    key={tool.id}
-                    onClick={() => onToggleTool(tool.id)}
+                    key={cat}
+                    onClick={() => setSelectedSubCategory(cat)}
                     className={cn(
-                      "flex flex-col items-center justify-center p-4 border-r border-b border-foreground/10 last:border-r-0 hover:bg-accent/5 transition-all group",
-                      isActive ? "bg-accent/10" : "opacity-60 grayscale hover:opacity-100 hover:grayscale-0"
+                      "w-full text-left px-3 py-2 text-[9px] font-black uppercase tracking-widest border-b border-border/30 hover:bg-accent/5 transition-colors",
+                      (selectedSubCategory === cat || (!selectedSubCategory && cat === (activeTab === 'id' ? personaCategories[0] : activeTab === 'arch' ? frameworkCategories[0] : linguisticCategories[0]))) 
+                        ? "bg-accent/10 text-accent border-r-2 border-r-accent" 
+                        : "text-muted-foreground"
                     )}
                   >
-                    <Icon className={cn("w-5 h-5 mb-2 transition-transform group-hover:scale-110", isActive ? "text-accent" : "text-muted-foreground")} />
-                    <span className={cn("text-[9px] font-bold tracking-widest uppercase", isActive ? "text-accent" : "text-muted-foreground")}>
-                      {tool.name}
-                    </span>
+                    {cat}
                   </button>
-                );
-              })}
+                ))}
+              </ScrollArea>
             </div>
           )}
 
-          {(activeTab === 'id' || activeTab === 'arch' || activeTab === 'logic') && (
-            <ScrollArea className="h-[180px] pr-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {activeTab === 'id' && PERSONAS.map(p => (
-                  <ConfigOption 
-                    key={p.id}
-                    title={p.name}
-                    description={p.description}
-                    isActive={config.activePersonaId === p.id}
-                    onClick={() => onConfigChange({ activePersonaId: p.id })}
-                  />
-                ))}
-                {activeTab === 'arch' && FRAMEWORKS.map(f => (
-                  <ConfigOption 
-                    key={f.id}
-                    title={f.name}
-                    description={f.description}
-                    isActive={config.activeFrameworkId === f.id}
-                    onClick={() => onConfigChange({ activeFrameworkId: f.id })}
-                  />
-                ))}
-                {activeTab === 'logic' && LINGUISTICS.map(l => (
-                  <ConfigOption 
-                    key={l.id}
-                    title={l.name}
-                    description={l.description}
-                    isActive={config.activeLinguisticIds.includes(l.id)}
-                    onClick={() => {
-                      const newIds = config.activeLinguisticIds.includes(l.id) 
-                        ? config.activeLinguisticIds.filter(id => id !== l.id)
-                        : [...config.activeLinguisticIds, l.id];
-                      onConfigChange({ activeLinguisticIds: newIds });
-                    }}
-                  />
-                ))}
+          {/* Grid Area */}
+          <div className="flex-1 p-4">
+            {activeTab === 'caps' && (
+              <div className="grid grid-cols-3 sm:grid-cols-6 border border-foreground/20 rounded-sm">
+                {AVAILABLE_TOOLS.map((tool) => {
+                  const Icon = iconMap[tool.icon] || Zap;
+                  const isActive = activeTools.includes(tool.id);
+                  return (
+                    <button
+                      key={tool.id}
+                      onClick={() => onToggleTool(tool.id)}
+                      className={cn(
+                        "flex flex-col items-center justify-center p-4 border-r border-b border-foreground/10 last:border-r-0 hover:bg-accent/5 transition-all group",
+                        isActive ? "bg-accent/10" : "opacity-60 grayscale hover:opacity-100 hover:grayscale-0"
+                      )}
+                    >
+                      <Icon className={cn("w-5 h-5 mb-2 transition-transform group-hover:scale-110", isActive ? "text-accent" : "text-muted-foreground")} />
+                      <span className={cn("text-[9px] font-bold tracking-widest uppercase", isActive ? "text-accent" : "text-muted-foreground")}>
+                        {tool.name}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            </ScrollArea>
-          )}
+            )}
+
+            {(activeTab === 'id' || activeTab === 'arch' || activeTab === 'logic') && (
+              <ScrollArea className="h-[220px] pr-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {activeTab === 'id' && PERSONAS.filter(p => p.category === (selectedSubCategory || personaCategories[0])).map(p => (
+                    <ConfigOption 
+                      key={p.id}
+                      title={p.name}
+                      description={p.description}
+                      isActive={config.activePersonaId === p.id}
+                      onClick={() => onConfigChange({ activePersonaId: p.id })}
+                    />
+                  ))}
+                  {activeTab === 'arch' && FRAMEWORKS.filter(f => f.category === (selectedSubCategory || frameworkCategories[0])).map(f => (
+                    <ConfigOption 
+                      key={f.id}
+                      title={f.name}
+                      description={f.description}
+                      isActive={config.activeFrameworkId === f.id}
+                      onClick={() => onConfigChange({ activeFrameworkId: f.id })}
+                    />
+                  ))}
+                  {activeTab === 'logic' && LINGUISTICS.filter(l => l.category === (selectedSubCategory || linguisticCategories[0])).map(l => (
+                    <ConfigOption 
+                      key={l.id}
+                      title={l.name}
+                      description={l.description}
+                      isActive={config.activeLinguisticIds.includes(l.id)}
+                      onClick={() => {
+                        const newIds = config.activeLinguisticIds.includes(l.id) 
+                          ? config.activeLinguisticIds.filter(id => id !== l.id)
+                          : [...config.activeLinguisticIds, l.id];
+                        onConfigChange({ activeLinguisticIds: newIds });
+                      }}
+                    />
+                  ))}
+                </div>
+              </ScrollArea>
+            )}
+          </div>
         </div>
       </div>
 
