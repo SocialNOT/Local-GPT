@@ -1,0 +1,36 @@
+export type Provider = 'ollama' | 'lmstudio' | 'huggingface';
+
+export interface Message {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: number;
+  artifacts?: Artifact[];
+  toolsUsed?: string[];
+  isStreaming?: boolean;
+}
+
+export interface Artifact {
+  type: 'code' | 'table' | 'image' | 'chart';
+  title?: string;
+  language?: string;
+  content: string;
+}
+
+export interface Thread {
+  id: string;
+  title: string;
+  messages: Message[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AppState {
+  currentProvider: Provider;
+  providersStatus: Record<Provider, 'online' | 'offline' | 'checking'>;
+  activeTools: string[];
+  threads: Thread[];
+  activeThreadId: string | null;
+  isSidebarOpen: boolean;
+  vramUsage: number; // 0 to 100 percentage
+}
