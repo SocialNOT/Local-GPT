@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Provider, ProviderConfig } from '@/lib/types';
@@ -14,19 +13,21 @@ interface Props {
   status: Record<Provider, 'online' | 'offline' | 'checking'>;
   vram: number;
   config: ProviderConfig;
+  activeProvider: Provider;
   onConfigChange: (config: Partial<ProviderConfig>) => void;
   onTestProvider: (p: Provider) => Promise<boolean>;
 }
 
-export function OrbitalDock({ status, vram, config, onConfigChange, onTestProvider }: Props) {
+export function OrbitalDock({ status, vram, config, activeProvider, onConfigChange, onTestProvider }: Props) {
   return (
-    <div className="flex items-center gap-4 px-4 py-2 bg-muted/30 border border-border/50 rounded-full backdrop-blur-md orbital-dock-glow">
+    <div className="flex items-center gap-4 px-4 py-1.5 bg-muted/30 border border-border/50 rounded-full backdrop-blur-md orbital-dock-glow">
       <div className="flex items-center gap-3 border-r border-border/50 pr-4">
         <ProviderConfigItem 
           provider="ollama"
           icon={<Cpu className="w-3.5 h-3.5" />} 
           label="OLL" 
           status={status.ollama}
+          isActive={activeProvider === 'ollama'}
           configValue={config.ollamaBaseUrl}
           configKey="ollamaBaseUrl"
           onConfigChange={onConfigChange}
@@ -37,6 +38,7 @@ export function OrbitalDock({ status, vram, config, onConfigChange, onTestProvid
           icon={<Laptop className="w-3.5 h-3.5" />} 
           label="LMS" 
           status={status.lmstudio}
+          isActive={activeProvider === 'lmstudio'}
           configValue={config.lmstudioBaseUrl}
           configKey="lmstudioBaseUrl"
           onConfigChange={onConfigChange}
@@ -47,6 +49,7 @@ export function OrbitalDock({ status, vram, config, onConfigChange, onTestProvid
           icon={<Cloud className="w-3.5 h-3.5" />} 
           label="HGF" 
           status={status.huggingface}
+          isActive={activeProvider === 'huggingface'}
           configValue={config.huggingfaceApiKey}
           configKey="huggingfaceApiKey"
           onConfigChange={onConfigChange}
@@ -75,6 +78,7 @@ interface ProviderConfigItemProps {
   icon: React.ReactNode;
   label: string;
   status: 'online' | 'offline' | 'checking';
+  isActive: boolean;
   configValue: string;
   configKey: keyof ProviderConfig;
   onConfigChange: (config: Partial<ProviderConfig>) => void;
@@ -87,6 +91,7 @@ function ProviderConfigItem({
   icon, 
   label, 
   status, 
+  isActive,
   configValue, 
   configKey, 
   onConfigChange, 
@@ -109,19 +114,35 @@ function ProviderConfigItem({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button className="flex items-center gap-1.5 hover:bg-white/5 px-2 py-1 rounded-md transition-all group" title={`${label}: ${status} (Click to configure)`}>
+        <button 
+          className={cn(
+            "flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all group border border-transparent",
+            isActive && "animate-engine-pulse border-green-500/20 bg-green-500/5",
+            !isActive && "hover:bg-white/5"
+          )} 
+          title={`${label}: ${status} ${isActive ? '(Active)' : '(Configure)'}`}
+        >
           <div className={cn("flex items-center justify-center transition-transform group-hover:scale-110", color)}>
             {icon}
           </div>
-          <span className="text-[10px] font-bold tracking-widest uppercase">{label}</span>
-          <div className={cn("w-1 h-1 rounded-full", status === 'online' ? 'bg-accent shadow-[0_0_5px_hsl(var(--accent))]' : status === 'offline' ? 'bg-destructive' : 'bg-muted-foreground')} />
+          <span className={cn(
+            "text-[10px] font-bold tracking-widest uppercase",
+            isActive ? "text-white" : "text-muted-foreground/80 group-hover:text-foreground"
+          )}>
+            {label}
+          </span>
+          <div className={cn(
+            "w-1 h-1 rounded-full", 
+            status === 'online' ? 'bg-accent shadow-[0_0_5px_hsl(var(--accent))]' : 
+            status === 'offline' ? 'bg-destructive' : 'bg-muted-foreground'
+          )} />
         </button>
       </DialogTrigger>
       <DialogContent className="bg-card border-border/50 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-sm font-bold uppercase tracking-[0.2em] flex items-center gap-2">
             <Settings2 className="w-4 h-4 text-accent" />
-            {provider} Configuration
+            {provider} Configuration {isActive && "(ACTIVE ENGINE)"}
           </DialogTitle>
         </DialogHeader>
         <div className="grid gap-4 py-4">

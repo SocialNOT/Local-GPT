@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useZeroGPT } from '@/hooks/use-zerogpt';
@@ -75,6 +74,7 @@ export default function Home() {
             status={providersStatus} 
             vram={vramUsage} 
             config={config}
+            activeProvider={currentProvider}
             onConfigChange={updateConfig}
             onTestProvider={testProvider}
           />
